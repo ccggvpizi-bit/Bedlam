@@ -1,3 +1,0 @@
-src\main\java\dev\bedlam\event\impl\BenchSlimeKingEvent.java:68: error: cannot find symbol
-                ExperienceOrb.award(level, new Vec3(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5), 150);
-                ^

@@ -1,3 +1,0 @@
-src\main\java\dev\bedlam\event\impl\BenchMagmaFloorEvent.java:92: error: method onTick(EventContext,int) is already defined in class BenchMagmaFloorEvent
-    public void onTick(EventContext ctx, int age) {
-                ^

@@ -1,3 +1,0 @@
-src\main\java\dev\bedlam\event\impl\BenchMagmaFloorEvent.java:42: error: incompatible types: possible lossy conversion from double to int
-                BlockPos feetPos = new BlockPos(player.getX(), player.getY() - 1, player.getZ());
-                                                           ^

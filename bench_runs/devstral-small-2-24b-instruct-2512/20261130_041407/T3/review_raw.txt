@@ -1,8 +1,0 @@
-VERDICT: OK
-1. Event "Spider swarm" -> OK
-2. Duration 45 seconds (900 ticks) -> OK
-3. In onStart and then every 100 ticks (use age % 100 == 0 in onTick), for each player spawn 3 cave spiders (EntityType.CAVE_SPIDER) at a spot 8..16 blocks away (Spawns.surfaceAround -> null means skip; Spawns.spawn returns the entity or null). Keep all spawned spiders in a List<Entity> -> OK
-4. Never have more than 30 living spiders in the list (remove dead ones each tick; skip spawning when at the cap) -> OK
-5. In onEnd discard every still-alive spider and show Spawns.puff at its position -> OK
-6. Title (Russian): ПАУЧЬЕ ГНЕЗДО, dark red and bold -> OK
-7. Subtitle (Russian): one short line -> OK
