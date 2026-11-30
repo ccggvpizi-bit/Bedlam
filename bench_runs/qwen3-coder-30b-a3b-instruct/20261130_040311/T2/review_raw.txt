@@ -1,0 +1,75 @@
+VERDICT: BUGS
+
+1. Title text is "ВСЁ СВЕТИТСЯ" but should be "ВСЁ СВЕТИТСЯ" (already correct) -> OK
+2. Title style includes LIGHT_PURPLE and BOLD -> OK
+3. Subtitle is one short line "Призрачные тени вспыхивают" -> OK
+4. Duration is 40 seconds (800 ticks) -> OK
+5. Every 40 ticks action occurs -> OK
+6. For every player, get entities within 40 blocks -> OK
+7. Give "glowing" effect for 100 ticks to each entity -> OK
+8. Player gets "night_vision" for 400 ticks -> OK
+9. In onEnd remove "glowing" from all players -> BUG: Should clear glowing from entities too, not just players
+10. In onEnd remove "night_vision" from all players -> OK
+
+BUG FIXES:
+- The `onEnd` method should also clear the "glowing" effect from all living entities in the world, not just players.
+- Currently it only clears effects from players, but entities that received the glowing effect during the event should have their effects cleared too.
+
+```java
+package dev.bedlam.event.impl;
+
+import dev.bedlam.event.BedlamEvent;
+import dev.bedlam.event.EventContext;
+import dev.bedlam.util.Fx;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+
+public class BenchGlowEvent extends BedlamEvent {
+    @Override
+    public Component title() {
+        return Component.literal("ВСЁ СВЕТИТСЯ").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD);
+    }
+
+    @Override
+    public Component subtitle() {
+        return Component.literal("Призрачные тени вспыхивают");
+    }
+
+    @Override
+    public int durationTicks() {
+        return 20 * 40;
+    }
+
+    @Override
+    public void onTick(EventContext ctx, int age) {
+        if (age % 40 != 0) {
+            return;
+        }
+        ServerLevel level = ctx.level();
+        for (ServerPlayer p : ctx.players()) {
+            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(40))) {
+                Fx.give(e, "glowing", 100, 0);
+            }
+            Fx.give(p, "night_vision", 400, 0);
+        }
+    }
+
+    @Override
+    public void onEnd(EventContext ctx) {
+        ServerLevel level = ctx.level();
+        for (ServerPlayer p : ctx.players()) {
+            Fx.clear(p, "glowing");
+            Fx.clear(p, "night_vision");
+        }
+        // Clear glowing effect from all living entities in the world
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, level.getWorldBorder().getBounds())) {
+            if (!e.isSpectator()) {
+                Fx.clear(e, "glowing");
+            }
+        }
+    }
+}
+```

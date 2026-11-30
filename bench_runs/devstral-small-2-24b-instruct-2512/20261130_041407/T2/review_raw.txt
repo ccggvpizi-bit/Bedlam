@@ -1,0 +1,7 @@
+VERDICT: OK
+1. Event "Glow". Duration 40 seconds (800 ticks). -> OK
+2. Every 40 ticks: for every player, every LivingEntity within 40 blocks of the player (level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(40))) gets the "glowing" effect for 100 ticks via Fx.give -> OK
+3. and the player gets "night_vision" for 400 ticks -> OK
+4. In onEnd remove "glowing" and "night_vision" from all players (Fx.clear) -> OK
+5. Title (Russian): ВСЁ СВЕТИТСЯ, light purple and bold -> OK
+6. Subtitle (Russian): one short line -> OK

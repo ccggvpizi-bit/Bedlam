@@ -1,0 +1,10 @@
+VERDICT: OK
+
+1. Duration is 20 seconds (400 ticks) -> OK
+2. Every 4 ticks -> OK
+3. For every player who can see the sky (level.canSeeSky(player.blockPosition())) -> OK
+4. Pick a spot 2..12 blocks from the player with Spawns.surfaceAround(level, player.blockPosition(), 2, 12) -> OK
+5. It may return null -> skip -> OK
+6. Drop one ItemEntity with 1..3 carved pumpkins (Items.CARVED_PUMPKIN) at x+0.5, player.getY()+25, z+0.5 -> OK
+7. Title is "ТЫКВЕННЫЙ ГРАД" in gold and bold -> OK
+8. Subtitle is a short funny line -> OK

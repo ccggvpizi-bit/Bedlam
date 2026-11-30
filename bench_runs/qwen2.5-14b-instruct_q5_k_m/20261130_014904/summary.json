@@ -1,0 +1,62 @@
+[
+  {
+    "id": "T1",
+    "name": "Тыквенный град (лёгкая)",
+    "passed": true,
+    "attempts": 1,
+    "first_try": true,
+    "gen_s": 97.98057508468628,
+    "build_s": 1.693389892578125,
+    "tokens": 425,
+    "structure": true,
+    "error": ""
+  },
+  {
+    "id": "T2",
+    "name": "Свечение (лёгкая-средняя)",
+    "passed": true,
+    "attempts": 1,
+    "first_try": true,
+    "gen_s": 71.83896851539612,
+    "build_s": 1.8593294620513916,
+    "tokens": 389,
+    "structure": true,
+    "error": ""
+  },
+  {
+    "id": "T3",
+    "name": "Рой пауков (средняя)",
+    "passed": true,
+    "attempts": 1,
+    "first_try": true,
+    "gen_s": 102.96675610542297,
+    "build_s": 1.7952978610992432,
+    "tokens": 563,
+    "structure": true,
+    "error": ""
+  },
+  {
+    "id": "T4",
+    "name": "Магма под ногами (сложная)",
+    "passed": true,
+    "attempts": 2,
+    "first_try": false,
+    "gen_s": 245.89257669448853,
+    "build_s": 3.0682520866394043,
+    "tokens": 1302,
+    "structure": true,
+    "error": ""
+  },
+  {
+    "id": "T5",
+    "name": "Слизневый король (сложная)",
+    "passed": true,
+    "attempts": 2,
+    "first_try": false,
+    "gen_s": 330.60698080062866,
+    "build_s": 3.010087728500366,
+    "tokens": 1729,
+    "structure": true,
+    "error": ""
+  }
+]

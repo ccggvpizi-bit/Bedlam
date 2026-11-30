@@ -1,0 +1,99 @@
+VERDICT: BUGS
+
+1. Title should be "ПАУЧЬЕ ГНЕЗДО" in dark red and bold -> OK
+2. Subtitle should be one short line -> OK
+3. Duration 45 seconds (900 ticks) -> OK
+4. In onStart and then every 100 ticks (use age % 100 == 0 in onTick), for each player spawn 3 cave spiders -> BUG: The event starts immediately, but the first tick is 0, so it will spawn spiders at tick 0, which is correct, but we should ensure that spawning happens only when `age % 100 == 0` and not during onStart.
+5. Spawn 3 cave spiders per player -> OK
+6. At a spot 8..16 blocks away using Spawns.surfaceAround -> OK
+7. Skip if Spawns.surfaceAround returns null -> OK
+8. Keep all spawned spiders in a List<Entity> -> OK
+9. Never have more than 30 living spiders in the list -> BUG: The check `spiders.size() < 30` is done inside the loop, but it's not sufficient because multiple players can cause this to exceed 30.
+10. Remove dead ones each tick -> OK
+11. In onEnd discard every still-alive spider and show Spawns.puff at its position -> OK
+
+The main issue is that we're checking `spiders.size() < 30` inside the loop, which doesn't prevent exceeding 30 spiders when multiple players spawn simultaneously.
+
+```java
+package dev.bedlam.event.impl;
+
+import dev.bedlam.event.BedlamEvent;
+import dev.bedlam.event.EventContext;
+import dev.bedlam.util.Spawns;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+
+public class BenchSpiderSwarmEvent extends BedlamEvent {
+    private final List<Entity> spiders = new ArrayList<>();
+
+    @Override
+    public Component title() {
+        return Component.literal("ПАУЧЬЕ ГНЕЗДО").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD);
+    }
+
+    @Override
+    public Component subtitle() {
+        return Component.literal("Скоро будет пучок").withStyle(ChatFormatting.RED);
+    }
+
+    @Override
+    public int durationTicks() {
+        return 900;
+    }
+
+    @Override
+    public boolean onStart(EventContext ctx) {
+        return true;
+    }
+
+    @Override
+    public void onTick(EventContext ctx, int age) {
+        // Удаляем мертвых пауков
+        Iterator<Entity> iterator = spiders.iterator();
+        while (iterator.hasNext()) {
+            Entity spider = iterator.next();
+            if (!spider.isAlive()) {
+                iterator.remove();
+            }
+        }
+
+        if (age % 100 == 0) {
+            ServerLevel level = ctx.level();
+            int totalSpidersToSpawn = 30 - spiders.size();
+            for (ServerPlayer p : ctx.players()) {
+                if (totalSpidersToSpawn <= 0) break;
+                for (int i = 0; i < Math.min(3, totalSpidersToSpawn); i++) {
+                    BlockPos pos = Spawns.surfaceAround(level, p.blockPosition(), 8, 16);
+                    if (pos != null) {
+                        Entity spider = Spawns.spawn(level, EntityType.CAVE_SPIDER, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+                        if (spider != null) {
+                            spiders.add(spider);
+                            totalSpidersToSpawn--;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Override
+    public void onEnd(EventContext ctx) {
+        for (Entity spider : spiders) {
+            if (spider.isAlive()) {
+                Spawns.puff(ctx.level(), spider.getX(), spider.getY(), spider.getZ());
+                spider.discard();
+            }
+        }
+        spiders.clear();
+    }
+}
+```

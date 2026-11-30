@@ -1,0 +1,3 @@
+src\main\java\dev\bedlam\event\impl\BenchGlowEvent.java:50: error: cannot find symbol
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, level.getWorldBorder().getBounds())) {
+                                                                                                 ^

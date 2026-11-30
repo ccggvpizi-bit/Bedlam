@@ -1,0 +1,10 @@
+VERDICT: OK
+Event "Glow" -> OK
+Duration 40 seconds (800 ticks) -> OK
+Every 40 ticks -> OK
+LivingEntity within 40 blocks of the player -> OK
+Fx.give for "glowing" with 100 ticks -> OK
+Player gets "night_vision" for 400 ticks -> OK
+onEnd removes "glowing" and "night_vision" from all players -> OK
+Title (Russian): ВСЁ СВЕТИТСЯ, light purple and bold -> OK
+Subtitle (Russian): one short line -> OK

@@ -1,0 +1,3 @@
+src\main\java\dev\bedlam\event\impl\BenchMagmaFloorEvent.java:45: error: incompatible types: Direction cannot be converted to Vec3i
+                    replaceBlock(level, feetPos.offset(dir));
+                                                       ^

@@ -1,0 +1,11 @@
+src\main\java\dev\bedlam\event\impl\BenchSlimeKingEvent.java:48: error: cannot find symbol
+                slime.getAttribute(LivingEntity.getAttribute(LivingEntity.MAX_HEALTH)).setBaseValue(150.0);
+                                                                         ^
+
+src\main\java\dev\bedlam\event\impl\BenchSlimeKingEvent.java:48: error: non-static method getAttribute(Holder<Attribute>) cannot be referenced from a static context
+                slime.getAttribute(LivingEntity.getAttribute(LivingEntity.MAX_HEALTH)).setBaseValue(150.0);
+                                               ^
+
+src\main\java\dev\bedlam\event\impl\BenchSlimeKingEvent.java:71: error: cannot find symbol
+                ExperienceOrb.award(level, new Vec3(x, y, z), 150);
+                ^

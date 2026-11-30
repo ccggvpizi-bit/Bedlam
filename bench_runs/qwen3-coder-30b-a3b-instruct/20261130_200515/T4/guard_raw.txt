@@ -1,0 +1,13 @@
+Duration 30 seconds -> ORIGINAL ok, FIXED ok
+Every 10 ticks -> ORIGINAL ok, FIXED ok
+For each player on ground -> ORIGINAL ok, FIXED ok
+Block directly below and 8 horizontal neighbours -> ORIGINAL ok, FIXED ok
+Turn into MAGMA_BLOCK if not air, empty fluid, no block entity, destroy speed >= 0 -> ORIGINAL ok, FIXED ok
+Remember original state in LinkedHashMap with pos.immutable() key and putIfAbsent -> ORIGINAL ok, FIXED ok
+Restore blocks onEnd with level.setBlock(pos, originalState, Block.UPDATE_CLIENTS) -> ORIGINAL ok, FIXED ok
+Clear map onEnd -> ORIGINAL ok, FIXED ok
+Every 200 ticks show action-bar warning in Russian -> ORIGINAL bad (missing), FIXED ok
+Title "ПОЛ — ЭТО ЛАВА", red and bold -> ORIGINAL ok, FIXED ok
+Subtitle one short line -> ORIGINAL ok, FIXED ok
+
+VERDICT: FIXED
