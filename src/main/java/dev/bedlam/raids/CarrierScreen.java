@@ -59,21 +59,49 @@ final class CarrierScreen extends Screen {
         int[] z={-57,-30,-17,-5,5,20,52};
         String[][] rooms={{"BAY","FUEL","CORE","BUNK","DATA","BAY"},
                           {"BAY","FUEL","CORE","MED","BUNK","BAY"}};
+        boolean base=data.getBoolean("outpost");
+        if(base){
+            rooms=new String[][]{{"REST","FARM","FUEL","CORE","COM","DATA","01","04","GYM"},
+                    {"MESS","TECH","FUEL","CORE","MED","BUNK","02","03","SOS"}};
+        }
         String info="Наведи на сектор • жёлтым отмечен трап";
         g.fill(x+13,y+78,x+199,y+98,0xff183846);
-        for(int side=0;side<2;side++)for(int i=0;i<6;i++){
-            int u=x+13+(z[i]+57)*12/5,v=y+46+side*54,end=x+13+(z[i+1]+57)*12/5;
+        for(int side=0;side<2;side++)for(int i=0;i<rooms[side].length;i++){
+            int u=base?0:x+13+(z[i]+57)*12/5,v=y+46+side*54,end=base?0:x+13+(z[i+1]+57)*12/5;
+            if(base){
+                u=x+13+29*i;
+                end=u+29;
+            }
             String name=rooms[side][i];
             int color=switch(name){
                 case "MED"->0xff35faba;
                 case "FUEL"->0xff55dafa;
                 case "CORE"->0xffff4737;
-                case "DATA"->0xff62b8ff;
+                case "DATA","COM"->0xff62b8ff;
+                case "01"->0xffff3c36;
+                case "02"->0xffab7fff;
+                case "04"->0xffffdb2f;
+                case "FARM"->0xff58f581;
                 case "BUNK"->0xffca92ff;
                 default->0xffffba35;
             };
             boolean over=mx>=u&&mx<end&&my>=v&&my<v+30;
+            String key=switch(name){
+                case "01"->"arms";case "02"->"bio";case "03"->"food";case "04"->"shop";
+                case "COM"->"radio";default->name;
+            };
             if(over)info=switch(name){
+                case "01"->"BAY 01 • арсенал и верстаки";
+                case "02"->"BAY 02 • бионика и автодок";
+                case "03"->"BAY 03 • снабжение";
+                case "04"->"BAY 04 • склад автоматического ремонта";
+                case "COM"->"COMMS • радиоузел";
+                case "FARM"->"Гидропоника • полив от R-9";
+                case "TECH"->"Кинцуги • доступ через вентиляцию";
+                case "GYM"->"Тренировочная зона";
+                case "REST"->"Комната отдыха";
+                case "MESS"->"Столовая";
+                case "SOS"->"Аварийный пост";
                 case "MED"->"Медблок • капсулы лечения";
                 case "DATA"->"Серверная • пульт безопасности";
                 case "BUNK"->"Каюты экипажа";
@@ -81,13 +109,13 @@ final class CarrierScreen extends Screen {
                 case "FUEL"->"Цистерны морской воды";
                 default->"Грузовые отсеки и технические помещения";
             };
-            g.fill(u,v,end-1,v+30,over||selected.equalsIgnoreCase(name)?0xff315268:0xff112838);
+            g.fill(u,v,end-1,v+30,over||selected.equalsIgnoreCase(key)?0xff315268:0xff112838);
             g.fill(u,v,end-1,v+2,color);
             g.drawCenteredString(font,name,(u+end)/2,v+11,color);
         }
         g.drawString(font,"ГЛАВНЫЙ ПРОХОД",x+36,y+84,0xff8adfe6,false);
         g.fill(x+162,y+83,x+175,y+93,0xffffba35);
         g.drawString(font,info,x+12,y+142,0xffeefaff,false);
-        g.drawString(font,"OPS • мостик над полётной палубой",x+12,y+160,0xffff6877,false);
+        g.drawString(font,base?"OPS • мостик    AIR • ангары на палубе":"OPS • мостик над полётной палубой",x+12,y+160,0xffff6877,false);
     }
 }

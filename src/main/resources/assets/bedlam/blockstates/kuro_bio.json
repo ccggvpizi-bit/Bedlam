@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=south": {
+      "model": "bedlam:block/kuro_bio",
+      "y": 0
+    },
+    "facing=west": {
+      "model": "bedlam:block/kuro_bio",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "bedlam:block/kuro_bio",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "bedlam:block/kuro_bio",
+      "y": 270
+    }
+  }
+}

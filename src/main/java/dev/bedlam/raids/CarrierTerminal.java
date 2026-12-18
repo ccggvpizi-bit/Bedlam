@@ -16,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
 import static dev.bedlam.raids.CarrierParts.PARTS;
 
 final class CarrierTerminal {
-    static final List<String> types=List.of("helm","engineering","pump","server","repair","bed","locker","console","breaker");
+    static final List<String> types=List.of("link","grow","issue","service","helm","engineering","pump","server","repair","bed","locker","console","breaker");
     static final Map<ServerPlayer,CarrierTerminal> active=new WeakHashMap<>();
     static boolean accepts(Block b){return types.stream().anyMatch(k->PARTS.get(k)==b);}
     final ServerSubLevel ship;
@@ -24,7 +24,18 @@ final class CarrierTerminal {
     final BlockPos pos;
     final String type;
     final long expires;
-    int token,guess,secret,tries;
+    int target,score;
+    long until;
+    boolean arcade(){
+        return p.getBoolean("outpost") && type.equals("console") &&
+                pos.equals(ship.getPlot().getCenterBlock().offset(14,-5,-47));
+    }
+    boolean desk(){
+        var v=pos.subtract(ship.getPlot().getCenterBlock());
+        return p.getBoolean("outpost") && type.equals("console") && v.getX()==-9 && v.getY()==-5
+                && (v.getZ()==7 || v.getZ()==14);
+    }
+    int buttons,token,guess,secret,tries;
     String hint="";
     CarrierTerminal(ServerPlayer user,ServerSubLevel ship,CompoundTag p,BlockPos pos,String type){
         this.ship=ship;this.p=p;this.pos=pos.immutable();this.type=type;
@@ -36,6 +47,10 @@ final class CarrierTerminal {
         for(String t:types)if(b==PARTS.get(t)){
             var rel=pos.subtract(ship.getPlot().getCenterBlock());
             if(!switch(t){
+                case "link"->p.getBoolean("outpost")&&rel.equals(CarrierLogistics.RADIO);
+                case "grow"->p.getBoolean("outpost")&&rel.equals(CarrierLogistics.FARM);
+                case "issue"->p.getBoolean("outpost")&&rel.equals(CarrierLogistics.ISSUE);
+                case "service"->p.getBoolean("outpost")&&CarrierLogistics.bay(rel)>=0;
                 case "helm"->rel.equals(Kurogane.HELM);
                 case "engineering"->rel.equals(Kurogane.ENGINEERING);
                 case "pump"->rel.equals(Kurogane.PUMP);
@@ -58,7 +73,8 @@ final class CarrierTerminal {
     }
     static void touch(ServerPlayer u,int token,int k){
         var s=active.get(u);
-        if(s==null||s.token!=token||k<0||k>8||!s.valid(u))return;
+        if(s==null||!OutpostRules.validTouch(s.token,token,k,s.buttons)||!s.valid(u))return;
+        s.buttons=0;
         if(s.act(u,k))s.render(u);
     }
     boolean captain(ServerPlayer u){return p.hasUUID("owner")&&p.getUUID("owner").equals(u.getUUID());}
@@ -66,7 +82,7 @@ final class CarrierTerminal {
     boolean locked(ServerPlayer u){
         return !crew(u) && switch(type){
             case "server"->!p.getBoolean("hacked");
-            case "bed","locker"->!p.getBoolean("access"+u.getUUID());
+            case "bed","locker","issue"->!p.getBoolean("access"+u.getUUID());
             default->false;
         };
     }
@@ -76,11 +92,47 @@ final class CarrierTerminal {
         d.putString("title",PARTS.get(type).getName().getString().replace("Арасака • ",""));
         d.putString("state","Ход "+p.getInt("speed")+"   Высота "+(int)p.getDouble("altitude")+"   H₂ → тяга "+(50+p.getInt("bias")*25)+"%");
         String keys;
-        if(locked(u)){
+        if(arcade()){
+            d.putString("title","REST • Реакция");
+            d.putString("state","Серия "+score+"   /   Рекорд борта "+p.getInt("best"));
+            if(until==0)keys="Начать";
+            else {
+                String[] grid=new String[9];
+                Arrays.fill(grid,"·");grid[target]="◆";
+                keys=String.join("|",grid);
+            }
+            if(hint.isEmpty())hint="Нажимай ромб за 2 секунды";
+        }else if(desk()){
+            d.putString("title","Каюта • "+u.getGameProfile().getName());
+            d.putString("state","Личный терминал");
+            keys="Хранилище|План";
+        }else if(locked(u)){
             d.putString("state","Код • "+(guess==0?"_":guess)+"    Попытка "+(tries+1)+"/10");
             keys="1|2|3|4|5|6|7|8|9";
             if(hint.isEmpty())hint="Три цифры. Сравни код с подсказкой.";
         } else keys=switch(type){
+            case "link"->{
+                boolean on=CarrierLogistics.linked(u.serverLevel(),ship.getPlot().getCenterBlock(),p);
+                d.putString("state",(on?"В эфире":"Нет связи")+"  /  "+(p.getBoolean("called")?"Резерв исчерпан":p.contains("dispatch")?"Запрос отправляется":"Ожидание рейда"));
+                yield "Отключить|Включить|Обновить";
+            }
+            case "grow"->{
+                d.putString("state",(p.getBoolean("irrigate")?p.getString("cropStatus"):"Остановлено")+"   "+p.getInt("growth")+" / 180 с");
+                if(hint.isEmpty())hint="Семя + 1 ведро из R-9 → 1 пшеница";
+                yield "Полив|Пауза|Обновить";
+            }
+            case "issue"->{
+                d.putString("state","BAY 01 • выдача из резерва");
+                yield "Взять предмет";
+            }
+            case "service"->{
+                int i=CarrierLogistics.bay(pos.subtract(ship.getPlot().getCenterBlock()));
+                boolean parked=u.level().getBlockState(pos.offset(0,0,-4)).is(PARTS.get("interceptor"));
+                String hp=(p.contains("hp"+i)?(int)p.getFloat("hp"+i):32)+"/32";
+                d.putString("state","AIR 0"+(i+1)+"  •  "+(parked?hp:"Вне бокса")+"  /  "+(p.getBoolean("ground"+i)?"Стоп":p.getBoolean("roll"+i)?"Палуба":"Авто"));
+                if(hint.isEmpty())hint="Ремонт +8 • слиток железа в ящике";
+                yield "В ангар|Ремонт|Допуск|Выкатить|Обновить";
+            }
             case "helm"->captain(u)?"СЗ|Север|СВ|Запад|Стоп|Восток|ЮЗ|Юг|ЮВ":"Захват";
             case "engineering"->"Подъём|Баланс|Тяга|Высота −8|Ход −2|Высота +8|Ход +2";
             case "pump"->{
@@ -98,10 +150,32 @@ final class CarrierTerminal {
         int i=0;
         for(String key:keys.split("[|]"))d.putString("k"+i++,key);
         d.putString("hint",hint);
+        buttons=i;
         CarrierLink.send(u,d);
     }
     boolean act(ServerPlayer u,int k){
         long now=u.level().getGameTime();
+        if(arcade()){
+            hint="";
+            if(until!=0){
+                if(now>until||k!=target){hint="Серия прервана";score=0;until=0;return true;}
+                score++;
+                p.putInt("best",Math.max(score,p.getInt("best")));
+            }
+            until=now+40;
+            target=u.getRandom().nextInt(9);
+            return true;
+        }
+        if(desk()){
+            close(u);
+            if(k==0)storage(u);
+            else {
+                var d=new CompoundTag();
+                d.putBoolean("outpost",true);d.putString("plan","bunk");d.putString("title","Схема базы");
+                CarrierLink.send(u,d);
+            }
+            return false;
+        }
         if(type.equals("server")&&!p.getBoolean("offline")&&!crew(u)){hint="Сначала отключи ремонтный узел";return true;}
         if(locked(u)){
             guess=guess*10+k+1;
@@ -118,6 +192,47 @@ final class CarrierTerminal {
         }
         hint="";
         switch(type){
+            case "link"->{
+                if(k==0&&(!p.hasUUID("owner")||crew(u))){p.putBoolean("silent",true);p.remove("dispatch");}
+                else if(k==1&&crew(u))p.putBoolean("silent",false);
+                else if(k!=2)hint="Требуется допуск";
+            }
+            case "issue"->{
+                var stack=net.minecraft.world.item.ItemStack.parseOptional(u.registryAccess(),p.getCompound("sidearm"));
+                if(stack.isEmpty())hint="Резерв исчерпан";
+                else if(u.getInventory().getFreeSlot()<0)hint="Нет свободной ячейки";
+                else {
+                    p.remove("sidearm");
+                    if(!u.getInventory().add(stack)){
+                        p.put("sidearm",stack.save(u.registryAccess()));
+                        hint="Выдача отменена";
+                    }else hint="Выдано • G19";
+                }
+            }
+            case "grow","service"->{
+                if(!crew(u)){hint="Нужен допуск капитана";break;}
+                if(type.equals("grow")){
+                    if(k<2)p.putBoolean("irrigate",k==0);
+                    break;
+                }
+                int i=CarrierLogistics.bay(pos.subtract(ship.getPlot().getCenterBlock()));
+                if(k==4)break;
+                if(k!=1){
+                    p.putBoolean("ground"+i,k==0);
+                    p.putBoolean("roll"+i,k==3);
+                    break;
+                }
+                var box=CarrierLogistics.bin(u.serverLevel(),pos.offset(1,0,0));
+                int slot=CarrierLogistics.slot(box,net.minecraft.world.item.Items.IRON_INGOT);
+                if(!u.level().getBlockState(pos.offset(0,0,-4)).is(PARTS.get("interceptor"))||p.hasUUID("wing"+i))hint="Бокс пуст";
+                else if(!p.contains("hp"+i)||p.getFloat("hp"+i)>=32)hint="Исправен";
+                else if(slot<0)hint="Нет железа";
+                else {
+                    box.removeItem(slot,1);
+                    p.putFloat("hp"+i,OutpostRules.repaired(p.getFloat("hp"+i),true,true));
+                    hint="Ремонт выполнен";
+                }
+            }
             case "repair"->{
                 if(!p.hasUUID("owner")||captain(u))p.putBoolean("offline",!p.getBoolean("offline"));
                 hint=p.getBoolean("offline")?"Ремонт отключён":"Ремонт активен";

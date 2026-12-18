@@ -20,7 +20,15 @@ import static dev.bedlam.raids.CarrierParts.PARTS;
 
 @EventBusSubscriber(modid="bedlam")
 public final class CarrierControls {
-    private static final java.util.List<String> LEGENDS=java.util.List.of("map","med","data","core","fuel","bay","ops","bunk");
+    static final java.util.List<String> LEGENDS=java.util.List.of("arms","bio","food","shop","radio","farm","mess","rest","gym","air","sos","map","med","data","core","fuel","bay","ops","bunk");
+    @SubscribeEvent
+    public static void stop(net.neoforged.neoforge.event.server.ServerStoppedEvent event){
+        CarrierTerminal.active.clear();
+    }
+    @SubscribeEvent
+    public static void logout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event){
+        if(event.getEntity() instanceof ServerPlayer player)CarrierTerminal.active.remove(player);
+    }
     @SubscribeEvent
     public static void captainDrop(net.neoforged.neoforge.event.entity.living.LivingDropsEvent event) {
         var mob=event.getEntity();
@@ -46,18 +54,19 @@ public final class CarrierControls {
                 var data=new net.minecraft.nbt.CompoundTag();
                 data.putString("title","Куроганэ • нижняя палуба");
                 data.putString("plan",id);
+                if(ModList.get().isLoaded("sable"))data.putBoolean("outpost",outpost(player,pos));
                 CarrierLink.send(player,data);
             }
             return;
         }
-        if(block==PARTS.get("cargo")){
+        if(block==PARTS.get("cargo") || block==PARTS.get("stores")){
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.SUCCESS);
             if(event.getEntity() instanceof ServerPlayer player && level.getBlockEntity(pos) instanceof CarrierMachine m && m.cargo!=null)
                 player.openMenu(new net.minecraft.world.SimpleMenuProvider((id,inv,u)->net.minecraft.world.inventory.ChestMenu.threeRows(id,inv,m.cargo),block.getName()));
             return;
         }
-        if (block!=PARTS.get("seat") && !CarrierTerminal.accepts(block) && block!=PARTS.get("helm") && block!=PARTS.get("breaker") && block!=PARTS.get("r9")) return;
+        if (block!=PARTS.get("sofa") && block!=PARTS.get("seat") && !CarrierTerminal.accepts(block) && block!=PARTS.get("helm") && block!=PARTS.get("breaker") && block!=PARTS.get("r9")) return;
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
         if (!(event.getEntity() instanceof ServerPlayer player) || player.isSpectator()) return;
@@ -76,6 +85,12 @@ public final class CarrierControls {
         } else if (ModList.get().isLoaded("sable")) control(player,pos);
     }
 
+    private static boolean outpost(ServerPlayer player,BlockPos pos){
+        if(!(Sable.HELPER.getContaining(player.serverLevel(),pos) instanceof ServerSubLevel ship))return false;
+        var tag=ship.getUserDataTag();
+        return tag!=null && tag.getCompound("bedlam_raid_ship").getBoolean("outpost");
+    }
+
     private static void control(ServerPlayer player,BlockPos pos) {
         if (!(Sable.HELPER.getContaining(player.serverLevel(),pos) instanceof ServerSubLevel ship)) return;
         var data=ship.getUserDataTag();
@@ -84,7 +99,7 @@ public final class CarrierControls {
         if (!pilot.getBoolean("kurogane")) return;
         var relative=pos.subtract(ship.getPlot().getCenterBlock());
         if (pilot.getBoolean("mk2")) {
-            if(player.level().getBlockState(pos).is(PARTS.get("seat")))BridgeSeat.sit(player,ship,pos);
+            if(player.level().getBlockState(pos).is(PARTS.get("seat")) || player.level().getBlockState(pos).is(PARTS.get("sofa")))BridgeSeat.sit(player,ship,pos);
             else CarrierTerminal.open(player,ship,pilot,pos);
             return;
         }

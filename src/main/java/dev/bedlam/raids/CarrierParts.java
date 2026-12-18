@@ -54,17 +54,17 @@ public final class CarrierParts {
             helper.register(Bedlam.id("flowing_hydrogen"), flowing = new BaseFlowingFluid.Flowing(properties));
         });
         event.register(Registries.BLOCK, helper -> {
-            for (String name : new String[]{"steps","cargo","med","data","core","bay","ops","fuel","bunk","map","trim","turret_head","rim","plasma","lamp","bed","locker","console","rack","tank","seat","engineering","pump","server","repair","turret","interceptor","armor","deck","stripe","vent","beacon","window","pipe","shield",
+            for (String name : new String[]{"arms","bio","food","shop","radio","farm","mess","rest","gym","air","sos","link","grow","service","issue","gunwall","prosthesis","greens","cooler","table","stove","berth","sofa","target","hoist","rail","hatch","cross","toolbox","aerial","screen","emergency","stores","steps","cargo","med","data","core","bay","ops","fuel","bunk","map","trim","turret_head","rim","plasma","lamp","bed","locker","console","rack","tank","seat","engineering","pump","server","repair","turret","interceptor","armor","deck","stripe","vent","beacon","window","pipe","shield",
                     "r9","helm","breaker","h900","vt60","m12","rev30","gyro"}) {
                 var props = BlockBehaviour.Properties.of().strength(4F, 12F).sound(SoundType.METAL);
-                if (java.util.Set.of("med","data","core","bay","ops","fuel","bunk","map","trim","lamp","plasma","r9","beacon").contains(name)) props.lightLevel(state -> 15);
+                if (java.util.Set.of("arms","bio","food","shop","radio","farm","mess","rest","gym","air","sos","greens","screen","med","data","core","bay","ops","fuel","bunk","map","trim","lamp","plasma","r9","beacon").contains(name)) props.lightLevel(state -> 15);
                 if (java.util.Set.of("console","engineering","server","pump","repair","helm","bed","rack").contains(name)) props.lightLevel(state -> 7);
                 if (!java.util.Set.of("armor","stripe","deck","vent","rim","plasma","beacon").contains(name)) props.noOcclusion();
-                if (name.equals("interceptor") || name.equals("seat")) props.noCollission();
+                if (name.equals("interceptor") || name.equals("seat") || name.equals("sofa")) props.noCollission();
                 Block block = switch (name) {
                     case "steps" -> new StairBlock(Blocks.IRON_BLOCK.defaultBlockState(),props){};
-                    case "console","seat","engineering","pump","helm","repair","server","breaker" -> new Station(props);
-                    case "cargo","h900","vt60","m12","rev30","r9","turret" -> new MachineBlock(props);
+                    case "arms","bio","food","shop","radio","farm","mess","rest","gym","air","sos","med","data","core","bay","ops","fuel","bunk","link","grow","service","issue","console","seat","engineering","pump","helm","repair","server","breaker" -> new Station(props);
+                    case "stores","cargo","h900","vt60","m12","rev30","r9","turret" -> new MachineBlock(props);
                     default -> new Block(props);
                 };
                 PARTS.put(name, block);
@@ -95,6 +95,13 @@ public final class CarrierParts {
         }
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){
             b.add(BlockStateProperties.HORIZONTAL_FACING);
+        }
+        @Override protected net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state,
+                net.minecraft.world.level.BlockGetter level,BlockPos pos,net.minecraft.world.phys.shapes.CollisionContext ctx){
+            if(CarrierControls.LEGENDS.stream().noneMatch(n->PARTS.get(n)==this))
+                return super.getShape(state,level,pos,ctx);
+            return state.getValue(BlockStateProperties.HORIZONTAL_FACING).getAxis()==net.minecraft.core.Direction.Axis.X
+                    ? Block.box(5.8,2,0,10.2,16,16):Block.box(0,2,5.8,16,16,10.2);
         }
         @Override public BlockState getStateForPlacement(BlockPlaceContext c){
             return defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,c.getHorizontalDirection().getOpposite());

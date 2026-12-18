@@ -166,6 +166,7 @@ final class Kurogane {
         }
         line(0,-5,-12,0,-7,-12,"pipe");
         interior();
+        baseInterior();
         line(0,-7,-56,0,-7,22,"pipe");
         for(Jet jet:JETS) {
             BlockPos pos=jet.pos();
@@ -319,7 +320,7 @@ final class Kurogane {
             put(9,6,z,"trim");
             if(z%3==0)put(8,9,z,"lamp");
         }
-        put(6,9,-10,"ops");
+        face(6,9,-10,"ops",Direction.WEST);
         put(7,7,-24,"rack");
         put(12,7,-24,"rack");
         // Close exposed belly manifold between levitite banks.
@@ -341,5 +342,136 @@ final class Kurogane {
                 line(x,-8,z,x,-5,z,"armor");
             }
         }
+    }
+
+    private void nativeBlock(int x,int z,String id){
+        var block=switch(id){
+            case "weapon_workbench"->dev.bedlam.registry.ModBlocks.WEAPON_WORKBENCH;
+            case "ammo_workbench"->dev.bedlam.registry.ModBlocks.AMMO_WORKBENCH;
+            case "autodoc_station"->dev.bedlam.registry.ModBlocks.AUTODOC_STATION;
+            default->throw new IllegalArgumentException(id);
+        };
+        blocks.put(new BlockPos(x,-5,z),block.defaultBlockState());
+    }
+
+    private void baseInterior(){
+        // Furniture footprints are separate from bulkheads, service duct, R-9 and engine mounts.
+        for(int s:new int[]{-1,1}){
+            for(int z:new int[]{-43,-32,-28,-19,7,18,24,31,42,49})
+                for(int x=z>22?9:10;x<=11;x++)blocks.remove(new BlockPos(x*s,-5,z));
+            for(int z:new int[]{-54,-48,26,29,37,40}){
+                for(int x=11;x<=12;x++)blocks.remove(new BlockPos(x*s,-5,z));
+                blocks.remove(new BlockPos(12*s,-4,z));
+            }
+            String[] legends=s<0?new String[]{"mess","bay","fuel","med","bunk","bio"}:
+                    new String[]{"rest","farm","fuel","radio","data","arms"};
+            int[] doors={-51,-39,-26,1,12,21};
+            for(int i=0;i<doors.length;i++)if(i!=1||s>0)face(4*s,-2,doors[i],legends[i],s<0?Direction.EAST:Direction.WEST);
+            put(7*s,-2,34,s<0?"food":"shop");
+            put(7*s,-2,46,s<0?"sos":"gym");
+            for(int z:new int[]{-53,-48,-40,-34,-23,-2,10,16,24,30,38,43,49})
+                for(int x:new int[]{6,10})put(x*s,-2,z,"lamp");
+            for(int z=23;z<52;z++)put(5*s,-6,z,"trim");
+            for(int z:new int[]{24,30,38,43})put(14*s,-2,z,"lamp");
+        }
+        // BAY 01. Cross aisle at x=7 connects both doors.
+        for(int x:new int[]{10,12,14})put(x,-5,22,"gunwall");
+        put(9,-5,24,"stores");
+        face(10,-5,24,"issue",Direction.SOUTH);
+        put(12,-5,24,"stores");
+        nativeBlock(10,28,"weapon_workbench");
+        nativeBlock(12,28,"ammo_workbench");
+        for(int x:new int[]{10,12,14})put(x,-5,32,"locker");
+        // BAY 02. Diagnostic island, component store and prosthesis racks.
+        for(int x:new int[]{-10,-12,-14}){
+            put(x,-5,22,"prosthesis");
+            put(x,-5,32,"locker");
+        }
+        put(-10,-5,25,"stores");
+        put(-12,-5,25,"rack");
+        nativeBlock(-11,28,"autodoc_station");
+        face(-13,-5,28,"console",Direction.SOUTH);
+        put(-13,-5,29,"seat");
+        // BAY 03 / 04. Cold chain and a maintenance cell on opposite sides.
+        for(int z:new int[]{36,39,42}){
+            put(-12,-5,z,"cooler");put(-10,-5,z,"stores");
+            put(12,-5,z,"hoist");put(10,-5,z,"toolbox");
+        }
+        put(-9,-5,44,"tank");put(9,-5,44,"stores");
+        face(11,-5,44,"console",Direction.NORTH);
+        for(int x:new int[]{6,8,10}){
+            put(x,-5,51,"target");
+            put(x,-6,48,"stripe");
+            put(-x,-5,51,"emergency");
+        }
+        put(11,-5,47,"gunwall");put(-11,-5,48,"stores");
+        // MED and COMMS.
+        for(int z:new int[]{-4,-1,2})for(int x:new int[]{9,12})
+            blocks.remove(new BlockPos(x,-5,z));
+        for(int z:new int[]{-4,2})blocks.remove(new BlockPos(-9,-5,z));
+        nativeBlock(-9,-4,"autodoc_station");
+        put(-7,-5,-4,"prosthesis");put(-15,-5,-4,"cross");
+        put(-15,-5,1,"stores");
+        face(-8,-5,3,"console",Direction.SOUTH);
+        put(-8,-5,4,"seat");
+        for(int x:new int[]{9,12,15}){
+            face(x,-5,-3,x==12?"link":"console",Direction.SOUTH);
+            put(x,-5,-2,"seat");put(x,-5,3,"rack");
+        }
+        put(14,-5,0,"aerial");
+        put(11,11,-12,"aerial");
+        // Cabins open towards an uninterrupted longitudinal hallway.
+        for(int z:new int[]{8,11,15})blocks.remove(new BlockPos(-9,-5,z));
+        for(int z:new int[]{6,13}){
+            put(-14,-5,z,"berth");put(-11,-5,z,"berth");
+            put(-15,-5,z+4,"locker");put(-13,-5,z+4,"locker");
+            face(-9,-5,z+1,"console",Direction.SOUTH);
+            put(-9,-5,z+2,"seat");
+        }
+        for(int x=-16;x<=-8;x++)line(x,-5,12,x,-2,12,"armor");
+        // Hydroponics has a dedicated seed bin. The sealed port-side service duct stays clear.
+        for(int z:new int[]{-43,-41,-37,-35,-33}){
+            put(10,-5,z,"greens");put(14,-5,z,"greens");
+            put(10,-2,z,"lamp");put(14,-2,z,"lamp");
+        }
+        put(7,-5,-43,"tank");put(7,-5,-41,"stores");
+        face(8,-5,-41,"grow",Direction.SOUTH);
+        // Mess and recreation.
+        for(int x:new int[]{-8,-12}){
+            for(int z=-52;z<=-50;z++)put(x,-5,z,"table");
+            face(x,-5,-53,"seat",Direction.SOUTH);
+            face(x,-5,-49,"seat",Direction.NORTH);
+        }
+        put(-10,-5,-46,"stove");put(-12,-5,-46,"cooler");put(-8,-5,-46,"stores");
+        for(int x=8;x<=12;x++){
+            put(x,-5,-53,"screen");put(x,-5,-49,"sofa");
+        }
+        put(9,-5,-51,"table");put(11,-5,-51,"table");
+        face(14,-5,-47,"console",Direction.NORTH);
+        // Open-sided covered maintenance bays. No blocks above launch columns.
+        for(int z=-40;z<=-7;z+=11){
+            blocks.remove(new BlockPos(-12,1,z));
+            put(-8,1,z,"interceptor");
+            for(int k=-4;k<=4;k++){
+                line(-10,5,z+k,-6,5,z+k,"armor");
+                put(-6,4,z+k,"stripe");
+                put(-16,0,z+k,"trim");
+                if(Math.abs(k)==3)line(-14,0,z+k,-7,0,z+k,"stripe");
+            }
+            for(int k:new int[]{-4,4}){
+                line(-6,1,z+k,-6,4,z+k,"armor");
+                put(-10,4,z+k,"beacon");
+                put(-14,0,z+k,"beacon");
+            }
+            for(int x=-12;x<=-8;x++)put(x,0,z,"rail");
+            put(-8,4,z,"lamp");
+            put(-7,1,z-4,"hoist");put(-9,1,z-4,"toolbox");
+            face(-8,1,z+4,"service",Direction.NORTH);
+            put(-7,1,z+4,"stores");
+            put(-10,0,z+4,"hatch");
+            put(-17,1,z+4,"emergency");
+            put(-6,3,z+4,"air");
+        }
+        for(int z=-46;z<=6;z+=4)for(int s:new int[]{-1,1})put(4*s,5,z,"beacon");
     }
 }

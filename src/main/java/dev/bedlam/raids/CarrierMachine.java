@@ -36,7 +36,7 @@ final class CarrierMachine extends BlockEntity {
     final net.minecraft.world.SimpleContainer cargo;
     CarrierMachine(BlockPos pos, BlockState state) {
         super(CarrierParts.machines, pos, state);
-        cargo=state.is(PARTS.get("cargo")) ? new net.minecraft.world.SimpleContainer(27){
+        cargo=(state.is(PARTS.get("cargo")) || state.is(PARTS.get("stores"))) ? new net.minecraft.world.SimpleContainer(27){
             @Override public boolean stillValid(net.minecraft.world.entity.player.Player user){
                 return level!=null && level.getBlockEntity(worldPosition)==CarrierMachine.this
                     && (user.canInteractWithBlock(worldPosition,4) ||

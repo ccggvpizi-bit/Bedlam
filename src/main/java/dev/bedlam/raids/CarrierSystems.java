@@ -62,6 +62,7 @@ final class CarrierSystems {
                 core.hose(pump(l,ship,p,core,a));
             else { core.hose(0); p.putString("pumpStatus","Поднят"); }
         }
+        if(p.getBoolean("outpost"))CarrierLogistics.oncePerSecond(l,ship,p,core);
         boolean broken=core==null||!core.intact();
         if(!broken){p.remove("deadline");p.remove("scram");}
         if(broken&&!p.getBoolean("scram")){
@@ -81,6 +82,10 @@ final class CarrierSystems {
                  )return;
         var storage=l.getBlockEntity(a.offset(Kurogane.HOLD));
         net.minecraft.world.Container box=storage instanceof CarrierMachine m?m.cargo:storage instanceof ChestBlockEntity chest?chest:null;
+        if(p.getBoolean("outpost")){
+            var secondary=CarrierLogistics.bin(l,a.offset(CarrierLogistics.SPARES));
+            if(CarrierLogistics.slot(secondary,Items.IRON_INGOT)>=0)box=secondary;
+        }
         if(box==null)return;
         var hull=SableRaidShips.blueprint();
         if(repairable==null)repairable=hull.entrySet().stream().filter(e->e.getValue().is(PARTS.get("armor"))
@@ -93,6 +98,8 @@ final class CarrierSystems {
         int i=p.getInt("cursor");
         for(int j=0;j<512;j++){
             var rel=plan.get(i++%plan.size());
+            if(!p.getBoolean("outpost") && (rel.getY()>0 && rel.getX()<=-6
+                    || rel.getY()>=-5 && rel.getY()<=-2 && rel.getX()<=-8 && rel.getZ()==12))continue;
             var pos=a.offset(rel);
             if(!l.hasChunkAt(pos)||!l.isEmptyBlock(pos))continue;
             for(int slot=0;slot<box.getContainerSize();slot++)if(box.getItem(slot).is(Items.IRON_INGOT)){

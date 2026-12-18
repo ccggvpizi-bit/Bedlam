@@ -97,6 +97,8 @@ final class SableRaidShips {
             flight.putBoolean("kurogane", true);
             flight.putBoolean("mk2",true);
             flight.putBoolean("bulkheads",true);
+            flight.putBoolean("outpost",true);
+            CarrierLogistics.supply(level,ship.getPlot().getCenterBlock(),flight);
             if (level.getBlockEntity(ship.getPlot().getCenterBlock().offset(Kurogane.HOLD)) instanceof CarrierMachine storage) {
                     var chest=storage.cargo;
                     chest.setItem(0, net.minecraft.world.item.Items.IRON_INGOT.getDefaultInstance().copyWithCount(32));

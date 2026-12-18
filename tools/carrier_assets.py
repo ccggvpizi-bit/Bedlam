@@ -2,7 +2,7 @@ from pathlib import Path
 import json,struct,zlib,math
 base=Path(__file__).resolve().parents[1]/'src/main/resources'
 a=base/'assets/bedlam'
-names={"steps":"Палубный трап","cargo":"Склад запчастей","med":"Медблок","data":"Серверная","core":"Реакторный зал","bay":"Грузовой отсек","ops":"Рубка","fuel":"Цистерны","bunk":"Каюты","map":"Тактическая проекция","trim":"Световая дорожка","turret_head":"Поворотная башня","rim":"Кольцо сопла","plasma":"Ионная решётка","lamp":"Потолочный светильник","bed":"Медицинская капсула","locker":"Сейф экипажа","console":"Бортовой компьютер","rack":"Серверная стойка","tank":"Морская цистерна","seat":"Командное кресло","engineering":"Распределитель H₂","pump":"Океанический насос","server":"Сервер безопасности","repair":"Ремонтный узел Кинцуги","turret":"Башня Райдзин","interceptor":"Перехватчик"}
+names={"arms":"01 Арсенал","bio":"02 Бионика","food":"03 Снабжение","shop":"04 Ремонт","radio":"Связь","farm":"Гидропоника","mess":"Столовая","rest":"Отдых","gym":"Тренировка","air":"Ангар","sos":"Аварийный пост","link":"Узел связи","grow":"Управление поливом","service":"Техобслуживание звена","issue":"Выдача оружия","gunwall":"Стенд вооружения","prosthesis":"Стойка протезов","greens":"Гидропонная колонна","cooler":"Холодильник","table":"Обеденный стол","stove":"Кухонный модуль","berth":"Койка экипажа","sofa":"Диван","target":"Мишень","hoist":"Монтажный стенд","rail":"Направляющая","hatch":"Техлюк","cross":"Медицинский шкаф","toolbox":"Верстак механика","aerial":"Радиоантенна","screen":"Инфопанель","emergency":"Аварийный комплект","stores":"Ресурсы отсека","steps":"Палубный трап","cargo":"Склад запчастей","med":"Медблок","data":"Серверная","core":"Реакторный зал","bay":"Грузовой отсек","ops":"Рубка","fuel":"Цистерны","bunk":"Каюты","map":"Тактическая проекция","trim":"Световая дорожка","turret_head":"Поворотная башня","rim":"Кольцо сопла","plasma":"Ионная решётка","lamp":"Потолочный светильник","bed":"Медицинская капсула","locker":"Сейф экипажа","console":"Бортовой компьютер","rack":"Серверная стойка","tank":"Морская цистерна","seat":"Командное кресло","engineering":"Распределитель H₂","pump":"Океанический насос","server":"Сервер безопасности","repair":"Ремонтный узел Кинцуги","turret":"Башня Райдзин","interceptor":"Перехватчик"}
 def dump(p,v):p.write_text(json.dumps(v,ensure_ascii=False,indent=2)+'\n','utf8')
 lang=a/'lang/ru_ru.json'
 d=json.loads(lang.read_text('utf-8-sig'))
@@ -55,7 +55,13 @@ for n in ('h900','m12','rev30','vt60'):
   box(2+x*.65,2+y*.65,3,3.6+x*.65,3.6+y*.65,6,'ice' if n!='rev30' else 'gold')
  box(6,6,1,10,10,6,'white')
  save(n)
-for n in ('helm','server','repair','pump','engineering','console','breaker'):
+for n in ('link','grow','service','issue','helm','server','repair','pump','engineering','console','breaker'):
+ if n in ('issue','service','link','grow'):
+  accent=dict(issue='red',service='gold',link='ice',grow='mint')[n]
+  for x in (0,14):box(x,2,1,x+2,5,14,accent)
+  box(2,16,1,14,17,3,accent)
+  if n=='link':
+   for x in (1,14):box(x,16,1,x+.6,23,2,'steel')
  box(1,0,2,15,2,14,'black');box(5,2,4,11,5,10,'steel');box(5,2,1,11,7,3,'steel')
  box(0,7,0,16,16,3,'black');box(1,8,3,15,15,3.3,'display')
  box(0,5,4,16,7,15,'steel');box(1,7,6,12,7.3,14,'display');box(13,7,11,15,8,14,'red')
@@ -99,17 +105,7 @@ for x in (-2,13):
 save('interceptor')
 
 
-# Deck legends are painted on all four sides so they read from both passageways.
 font=dict(A='25755',B='65656',C='34443',D='65556',E='74647',F='74644',K='55655',L='44447',M='57755',N='57775',O='25552',P='65644',R='65655',S='34216',T='72222',U='55557',Y='55222')
-for n,color in dict(med=(53,250,184),data=(98,184,255),core=(255,71,55),bay=(255,186,53),ops=(255,62,81),fuel=(85,218,250),bunk=(202,146,255)).items():
- def pixel(x,y):
-  if y in (3,4,27,28):return (*color,255)
-  i=x-(17-4*len(n))
-  if 0<=i<len(n)*8 and 11<=y<21 and int(font[n[i//8].upper()][(y-11)//2])&(4>>((i%8)//2)):
-   return (*color,255)
-  return (10,16,24,255)
- tex(n,pixel)
- box(0,0,0,16,16,16,n);save(n)
 box(0,0,0,16,16,16,'steel');box(6,15.95,0,10,16.02,16,'ice');save('trim')
 box(0,0,0,16,8,16,'steel');box(0,8,8,16,16,16,'steel')
 for h,z in [(7,0),(15,8)]:
@@ -122,5 +118,107 @@ save('cargo')
 box(2,0,2,14,10,14,'black');box(-3,10,-3,19,12,19,'steel');box(-2,12,-2,18,12.4,18,'display')
 for x in (3,10):box(x,16,0,x+3,17,17,'ice')
 box(1,16,3,15,17.2,9,'ice');box(7,17,4,10,20,7,'glass');save('map')
-for n in ('console','seat','engineering','pump','helm','repair','server','breaker','steps'):
+for n in ('link','grow','service','issue','console','seat','engineering','pump','helm','repair','server','breaker','steps'):
+ dump(a/f'blockstates/kuro_{n}.json',{'variants':{'facing='+f:{'model':'bedlam:block/kuro_'+n,'y':rot} for f,rot in [('south',0),('west',90),('north',180),('east',270)]}})
+
+# Section-specific fixtures. All coordinates in sixteenths of a block.
+tex('leaf',lambda x,y:(19+x%4*11,105+(x+y)%8*12,60,255))
+tex('mint',lambda x,y:(88,250,176,255))
+def plinth():
+ box(0,0,0,16,2,16,'black')
+ for x in (1,13):box(x,2,1,x+2,29,3,'steel')
+ box(0,28,0,16,30,16,'steel');box(2,27,4,14,28,13,'white')
+plinth()
+for h in (6,14,22):
+ box(1,h,4,15,h+2,7,'black');box(3,h+2,5,11,h+3,7,'red')
+ box(3,h-2,5,5,h,7,'steel');box(8,h-2,5,10,h,7,'gold')
+ box(2,h+3,5,5,h+4,7,'display')
+save('gunwall')
+plinth()
+for x in (3,10):
+ box(x,19,6,x+3,25,10,'white');box(x+.5,16,7,x+2.5,19,9,'red')
+ box(x,8,6,x+3,16,10,'steel');box(x+.5,5,7,x+2.5,8,9,'ice')
+ for f in (0,1,2):box(x+f,3,7.5,x+f+.65,5,9,'black')
+save('prosthesis')
+plinth()
+for h in (3,11,19):
+ box(1,h,3,15,h+2,15,'white');box(2,h+2,4,14,h+2.4,14,'ice')
+ for x in (3,7,11):
+  box(x,h+2.4,6,x+2,h+7,9,'leaf');box(x-1,h+3,8,x+3,h+5,12,'mint')
+ box(1,h+6.6,13,15,h+7,14,'mint')
+save('greens')
+for n in ('cooler','cross','emergency','stores'):
+ h=16 if n=='stores' else 28
+ box(1,0,1,15,h,15,'steel')
+ for z in (0,15):
+  box(2,2,z,14,h-2,z+1,'white' if n in ('cooler','cross') else 'black')
+  if n in ('cross','emergency'):
+   box(6,8,z-.08,10,20,z+1.08,'red')
+   box(3,12,z-.16,13,16,z+1.16,'red')
+  else:
+   box(3,6,z-.1,13,8,z+1.1,'gold' if n=='stores' else 'ice')
+   box(10,9,z-.2,12,h-3,z+1.2,'black')
+ save(n)
+for n in ('table','stove','toolbox'):
+ box(1,0,1,15,2,15,'black')
+ if n=='table':box(6,2,6,10,11,10,'steel')
+ else:
+  box(1,2,1,15,11,15,'steel')
+  for y in (4,7):box(2,y,.7,14,y+1,15.3,'gold')
+ box(0,11,0,16,13,16,'white' if n=='table' else 'black')
+ if n=='stove':
+  for x in (1,9):box(x,13,4,x+6,13.4,12,'red')
+  box(2,13.4,5,6,17,11,'steel')
+ elif n=='toolbox':
+  box(2,13,2,14,20,4,'display');box(4,13,7,12,16,11,'gold')
+ else:
+  box(1,13,4,7,13.6,12,'steel');box(11,13,3,13,16,5,'red')
+ save(n)
+box(0,0,0,16,7,31,'steel');box(1,7,1,15,10,30,'black')
+box(2,10,2,14,12,9,'white');box(1,10,14,15,11,29,'red')
+save('berth')
+box(0,0,0,16,5,15,'steel');box(0,5,1,16,16,5,'red');box(0,5,5,16,9,16,'black');save('sofa')
+for n in ('target','screen'):
+ box(1,0,2,15,2,14,'steel');box(6,2,6,10,13,10,'black')
+ box(0,13,5,16,27,11,'steel')
+ if n=='screen':
+  box(.4,14,4.7,15.6,26,11.3,'display');box(2,27,6,14,28,10,'red')
+ else:
+  for i,t in enumerate(('white','red','black','gold')):
+   box(1+i*2,13.5+i*2,4.8-.2*i,15-i*2,26.5-i*2,11.2+.2*i,t)
+ save(n)
+plinth()
+for x in (3,10):
+ box(x,20,7,x+3,28,10,'gold');box(x,16,7,x+3,20,10,'black')
+box(4,8,5,12,16,12,'steel');box(5,9,4,11,15,13,'ice')
+save('hoist')
+for n in ('rail','hatch'):
+ box(0,0,0,16,15.95,16,'steel')
+ if n=='rail':
+  for z in (2,11):box(0,15,z,16,16,z+3,'gold')
+ else:
+  box(1,15,1,15,16,15,'black')
+  for z in (3,7,11):box(2,16, z,14,16.2,z+1,'gold')
+ save(n)
+box(1,0,1,15,4,15,'steel');box(7,4,7,9,28,9,'black')
+for y in (9,16,23):
+ box(1,y,6,15,y+1,10,'steel');box(3,y+1,7,13,y+1.5,9,'ice')
+box(6,28,6,10,30,10,'red');save('aerial')
+# Hang the route panels below the ceiling. Text on both faces.
+font.update(I='72227',H='55755',G='34753',Y='55222',V='55552',X='55255')
+colors={'arms':(255,60,54),'bio':(171,127,255),'food':(250,174,90),'shop':(255,219,47),'radio':(95,192,255),'farm':(88,245,129),'mess':(255,179,93),'rest':(214,157,255),'gym':(255,123,74),'air':(255,211,45),'sos':(255,51,47),'med':(53,250,184),'data':(98,184,255),'core':(255,71,55),'bay':(255,186,53),'ops':(255,62,81),'fuel':(85,218,250),'bunk':(202,146,255)}
+for n,color in colors.items():
+ label={'radio':'COM'}.get(n,n).upper()
+ def legend(x,y):
+  i=x-(17-4*len(label))
+  lit=(0<=i<len(label)*8 and 10<=y<20 and int(font[label[i//8]][(y-10)//2])&(4>>((i%8)//2)))
+  if lit or y in (2,3,28) or (21<=y<=26 and abs(x-15)==y-21):return (*color,255)
+  return 7,14,24,255
+ tex(n,legend)
+ box(2,12,7,14,16,9,'steel')
+ box(0,2,6,16,12,10,'black')
+ box(.2,2.2,5.9,15.8,11.8,10.1,n)
+ save(n)
+
+for n in colors:
  dump(a/f'blockstates/kuro_{n}.json',{'variants':{'facing='+f:{'model':'bedlam:block/kuro_'+n,'y':rot} for f,rot in [('south',0),('west',90),('north',180),('east',270)]}})

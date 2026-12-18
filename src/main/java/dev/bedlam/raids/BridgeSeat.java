@@ -31,7 +31,7 @@ final class BridgeSeat extends Entity {
     @Override public void tick(){
         super.tick();
         if(level().isClientSide)return;
-        if(!isVehicle()||ship==null||ship.isRemoved()||!level().getBlockState(seat).is(CarrierParts.PARTS.get("seat")))discard();
+        if(!isVehicle()||ship==null||ship.isRemoved()||(!level().getBlockState(seat).is(CarrierParts.PARTS.get("seat")) && !level().getBlockState(seat).is(CarrierParts.PARTS.get("sofa"))))discard();
         else follow();
     }
     @Override protected void defineSynchedData(SynchedEntityData.Builder b){}

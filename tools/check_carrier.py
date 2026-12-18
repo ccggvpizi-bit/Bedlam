@@ -9,6 +9,8 @@ s=s.replace('PARTS.get(part).defaultBlockState()','new BlockState(part)').replac
 s=s[:s.index('BlockState lift =')]+'BlockState lift = new BlockState("lift");\n        '+s[s.index('for (int z=-57;'):]
 s=s[:s.index('Blocks.SPRUCE')]+'new BlockState("trap"));'+s[s.index('Direction.NORTH));',s.index('Blocks.SPRUCE'))+len('Direction.NORTH));'):]
 s=s.replace("BlockStateProperties.HORIZONTAL_FACING","null")
+s=s[:s.index('var block=switch(id)')]+'blocks.put(new BlockPos(x,-5,z),new BlockState(id));'+s[s.index('    }',s.index('blocks.put(new BlockPos(x,-5,z),block.defaultBlockState()')):]
+s+='\n'+(tools.parent/'src/main/java/dev/bedlam/raids/OutpostRules.java').read_text('utf8').split(';',1)[1]
 bin=Path(os.environ['JAVA_HOME'])/'bin'
 with tempfile.TemporaryDirectory() as tmp:
     path=Path(tmp)/'Kurogane.java'
@@ -16,13 +18,13 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run([bin/'javac','-encoding','UTF-8',path],check=True)
     subprocess.run([bin/'java','-Xmx32m','-cp',tmp,'Check'],check=True)
 import zipfile,json
-p=root/'build/libs/bedlam-world-core-1.37.2-neoforge.jar'
+p=root/'build/libs/bedlam-world-core-1.38.0-neoforge.jar'
 with zipfile.ZipFile(p) as z:
  ns=z.namelist()
  assert 'fabric.mod.json' not in ns
  assert not any(b'net/fabricmc/' in z.read(n) for n in ns if n.endswith('.class'))
  assert z.testzip()==None and len(ns)==len(set(ns))
- assert b'1.37.2-neoforge' in z.read('META-INF/neoforge.mods.toml')
+ assert b'1.38.0-neoforge' in z.read('META-INF/neoforge.mods.toml')
  models=0
  for n in ns:
   if 'kuro_' in n and n.endswith('.json'):
@@ -36,5 +38,18 @@ with zipfile.ZipFile(p) as z:
      for f in b['faces'].values():assert f['texture'][1:] in d['textures']
    if 'blockstates/' in n:
     for v in d['variants'].values():assert 'assets/bedlam/models/'+v['model'][7:]+'.json' in ns
- assert models==43
+ assert models==76
  print('CRC, version, models OK',models,p.stat().st_size)
+
+ import re
+ java=(root/'src/main/java/dev/bedlam/raids/CarrierParts.java').read_text('utf8')
+ names=set(re.findall(r'"([a-z0-9_]+)"',java.split('for (String name : new String[]{',1)[1].split('}',1)[0]))
+ assert len(names)==models
+ for name in names:
+  for folder in ('blockstates','models/item','models/block'):
+   assert 'assets/bedlam/'+folder+'/kuro_'+name+'.json' in ns,name
+  assert 'data/bedlam/loot_table/blocks/kuro_'+name+'.json' in ns,name
+ for jet in ('h900','m12','rev30','vt60'):
+  recipe=json.loads(z.read('data/bedlam/recipe/kuro_'+jet+'.json').decode('utf-8-sig'))
+  assert recipe['type']=='create:sequenced_assembly' and recipe['loops']==10 and len(recipe['sequence'])==6
+ print('Registration list, item and loot files, four assembly recipes OK')
