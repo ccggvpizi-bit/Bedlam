@@ -33,17 +33,28 @@ final class CarrierMachine extends BlockEntity {
     double demand;
     long orderUntil;
 
+    net.minecraft.world.item.ItemStack sample=net.minecraft.world.item.ItemStack.EMPTY;
+    static boolean storage(net.minecraft.world.level.block.Block b){
+        return java.util.List.of("gunwall","prosthesis","cooler","toolbox","stove","cross","emergency","stores","cargo").stream().anyMatch(id->PARTS.get(id)==b);
+    }
+    private boolean display(){
+        return getBlockState().is(PARTS.get("gunwall"))||getBlockState().is(PARTS.get("prosthesis"));
+    }
     final net.minecraft.world.SimpleContainer cargo;
     CarrierMachine(BlockPos pos, BlockState state) {
         super(CarrierParts.machines, pos, state);
-        cargo=(state.is(PARTS.get("cargo")) || state.is(PARTS.get("stores"))) ? new net.minecraft.world.SimpleContainer(27){
+        cargo=storage(state.getBlock()) ? new net.minecraft.world.SimpleContainer(27){
             @Override public boolean stillValid(net.minecraft.world.entity.player.Player user){
                 return level!=null && level.getBlockEntity(worldPosition)==CarrierMachine.this
                     && (user.canInteractWithBlock(worldPosition,4) ||
                         ModList.get().isLoaded("sable") && CarrierMachine.this.inRange(user));
             }
         }:null;
-        if(cargo!=null)cargo.addListener(c->setChanged());
+        if(cargo!=null)cargo.addListener(c->{
+            setChanged();
+            if(level!=null&&!level.isClientSide&&display())
+                level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),2);
+        });
     }
 
     private boolean inRange(net.minecraft.world.entity.player.Player user){
@@ -81,6 +92,10 @@ final class CarrierMachine extends BlockEntity {
     }
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider lookup){
         var t=new CompoundTag();
+        if(cargo!=null&&display())for(int i=0;i<cargo.getContainerSize();i++){
+            var stack=cargo.getItem(i);
+            if(!stack.isEmpty()){t.put("sample",stack.save(lookup));break;}
+        }
         t.putBoolean("running",active);t.putInt("hose",hoseLength);
         t.putFloat("vector",vector);t.putFloat("burn",burn);
         t.putFloat("aim",aim);t.putFloat("pitch",elevation);t.putLong("shot",shot);
@@ -91,6 +106,10 @@ final class CarrierMachine extends BlockEntity {
         handleUpdateTag(packet.getTag(),lookup);
     }
     @Override public void handleUpdateTag(CompoundTag t,HolderLookup.Provider lookup){
+        if(cargo!=null){
+            sample=net.minecraft.world.item.ItemStack.parseOptional(lookup,t.getCompound("sample"));
+            return;
+        }
         active=t.getBoolean("running");hoseLength=t.getInt("hose");
         vector=t.getFloat("vector");burn=t.getFloat("burn");
         aim=t.getFloat("aim"); elevation=t.getFloat("pitch"); shot=t.getLong("shot");

@@ -12,9 +12,19 @@ final class CarrierScreen extends Screen {
     private CarrierScreen(CompoundTag data){super(Component.literal(data.getString("title")));this.data=data;}
     static void show(CompoundTag data){
         Minecraft mc=Minecraft.getInstance();
+        if(data.getBoolean("refresh")){
+            if(mc.screen instanceof CarrierScreen s && s.data.getInt("token")==data.getInt("token"))
+                s.data.merge(data);
+            return;
+        }
         if(data.getBoolean("close")){
             if(mc.screen instanceof CarrierScreen) mc.setScreen(null);
         } else mc.setScreen(new CarrierScreen(data));
+    }
+    private int ticks;
+    @Override public void tick(){
+        if(data.contains("stage")&&++ticks%20==0)
+            PacketDistributor.sendToServer(new CarrierLink.Touch(data.getInt("token"),-1));
     }
     public boolean isPauseScreen(){return false;}
     private int hit(double mx,double my){
@@ -35,6 +45,15 @@ final class CarrierScreen extends Screen {
         g.fill(x,y,x+288,y+180,0xfa081521);
         g.fill(x,y,x+288,y+3,0xfffd3147);
         g.drawString(font,"▲ ARASAKA   /   "+title.getString(),x+12,y+11,0xffff5265,false);
+        if(data.contains("stage")){
+            int seconds=data.getInt("seconds");
+            String status=data.getString("security")+(seconds>0?" "+seconds+"с":"")
+                    +" | Ремонт "+(data.getBoolean("offline")?"−":"+")+" | DATA "+(data.getBoolean("hacked")?"+":"−");
+            g.fill(x,y-18,x+288,y,0xff142330);
+            g.fill(x,y+180,x+288,y+198,0xff142330);
+            g.drawCenteredString(font,font.plainSubstrByWidth(status,282),x+144,y-13,0xffffac65);
+            g.drawCenteredString(font,font.plainSubstrByWidth(data.getString("goal"),282),x+144,y+185,0xff54ffe0);
+        }
         if(data.contains("plan")){
             plan(g,x,y,mx,my);
             return;
@@ -52,7 +71,11 @@ final class CarrierScreen extends Screen {
     }
 
     private void plan(GuiGraphics g,int x,int y,int mx,int my){
-        String selected=data.getString("plan");
+        String selected=switch(data.getString("plan")){
+            case "repair_sign"->"shop";case "security_sign"->"data";case "bridge_sign"->"ops";
+            default->data.getString("plan");
+        };
+        if(data.contains("deck"))g.drawCenteredString(font,"ПАЛУБА "+data.getString("deck"),x+144,y+30,0xff8adfe6);
         g.drawString(font,"◀ КОРМА",x+12,y+30,0xffbecad5,false);
         g.drawString(font,"НОС ▶",x+237,y+30,0xffbecad5,false);
         // Longitudinal stations correspond to the bulkheads in Kurogane.interior.
@@ -94,7 +117,7 @@ final class CarrierScreen extends Screen {
                 case "01"->"BAY 01 • арсенал и верстаки";
                 case "02"->"BAY 02 • бионика и автодок";
                 case "03"->"BAY 03 • снабжение";
-                case "04"->"BAY 04 • склад автоматического ремонта";
+                case "04"->"BAY 04 • управление ремонтом";
                 case "COM"->"COMMS • радиоузел";
                 case "FARM"->"Гидропоника • полив от R-9";
                 case "TECH"->"Кинцуги • доступ через вентиляцию";
@@ -109,13 +132,16 @@ final class CarrierScreen extends Screen {
                 case "FUEL"->"Цистерны морской воды";
                 default->"Грузовые отсеки и технические помещения";
             };
+            if(name.equals(switch(data.getInt("stage")){case 1->"04";case 2->"DATA";default->"";}))
+                g.fill(u-1,v-2,end,v+32,0xff54ffe0);
             g.fill(u,v,end-1,v+30,over||selected.equalsIgnoreCase(key)?0xff315268:0xff112838);
             g.fill(u,v,end-1,v+2,color);
             g.drawCenteredString(font,name,(u+end)/2,v+11,color);
         }
-        g.drawString(font,"ГЛАВНЫЙ ПРОХОД",x+36,y+84,0xff8adfe6,false);
+        g.drawString(font,data.getBoolean("gate")?"01 закрыт • через DATA":data.getBoolean("sector")?"01 открыт • нос выкл":data.contains("stage")?"01 открыт • DATA ↔ 04":"ГЛАВНЫЙ ПРОХОД",x+16,y+84,0xff8adfe6,false);
         g.fill(x+162,y+83,x+175,y+93,0xffffba35);
         g.drawString(font,info,x+12,y+142,0xffeefaff,false);
-        g.drawString(font,base?"OPS • мостик    AIR • ангары на палубе":"OPS • мостик над полётной палубой",x+12,y+160,0xffff6877,false);
+        if(data.getInt("stage")==3||selected.equals("ops"))g.fill(x+9,y+156,x+97,y+174,0xff225854);
+        g.drawString(font,data.contains("stage")?"OPS ↑ трап у BUNK • SOS / TECH ↓ тревога":base?"OPS • мостик    AIR • ангары на палубе":"OPS • мостик над полётной палубой",x+12,y+160,0xffff6877,false);
     }
 }

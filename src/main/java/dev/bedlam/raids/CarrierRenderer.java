@@ -21,7 +21,17 @@ final class CarrierRenderer implements BlockEntityRenderer<CarrierMachine> {
     @Override public boolean shouldRenderOffScreen(CarrierMachine machine){return machine.hoseLength>0 || machine.burn>0;}
     @Override public int getViewDistance(){return 144;}
     @Override public void render(CarrierMachine m,float dt,PoseStack pose,MultiBufferSource out,int light,int overlay){
-        if(m.cargo!=null || m.getLevel()==null)return;
+        if(m.getLevel()==null)return;
+        if(m.cargo!=null){
+            if(m.sample.isEmpty())return;
+            pose.pushPose();
+            pose.translate(.5, .94, .55);
+            pose.scale(.86f,.86f,.86f);
+            net.minecraft.client.Minecraft.getInstance().getItemRenderer().renderStatic(m.sample,
+                    net.minecraft.world.item.ItemDisplayContext.FIXED,light,overlay,pose,out,m.getLevel(),0);
+            pose.popPose();
+            return;
+        }
         long tick=m.getLevel().getGameTime();
         float t=m.active?(tick%3600)+dt:0;
         int glow=m.active?0xf000f0:light;

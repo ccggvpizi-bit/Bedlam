@@ -309,5 +309,10 @@
   "block.bedlam.kuro_aerial": "Арасака • Радиоантенна",
   "block.bedlam.kuro_screen": "Арасака • Инфопанель",
   "block.bedlam.kuro_emergency": "Арасака • Аварийный комплект",
-  "block.bedlam.kuro_stores": "Арасака • Ресурсы отсека"
+  "block.bedlam.kuro_stores": "Арасака • Ресурсы отсека",
+  "block.bedlam.kuro_repair_sign": "Арасака • Управление ремонтом",
+  "block.bedlam.kuro_security_sign": "Арасака • Сервер безопасности • DATA",
+  "block.bedlam.kuro_bridge_sign": "Арасака • Мостик • OPS",
+  "block.bedlam.kuro_override": "Арасака • Аварийный пульт",
+  "block.bedlam.kuro_shutter": "Арасака • Бронешторка"
 }

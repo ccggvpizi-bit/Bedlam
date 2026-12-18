@@ -45,6 +45,7 @@ final class CarrierSystems {
     static void tick(ServerLevel l,ServerSubLevel ship,CompoundTag p) {
         long time=l.getGameTime();
         if(time%5!=0)return;
+        if(time%20==0)CarrierSecurity.tick(l,ship,p);
         CarrierDefense.tick(l,ship,p);
         var a=ship.getPlot().getCenterBlock();
         var pose=ship.logicalPose();
@@ -78,7 +79,7 @@ final class CarrierSystems {
                 return;
             }
         }
-        if(p.getBoolean("offline") || time%40!=0 || !l.getBlockState(a.offset(Kurogane.REPAIR)).is(PARTS.get("repair"))
+        if(p.getBoolean("offline") || time%40!=0 || !l.getBlockState(a.offset(p.getBoolean("living")?Kurogane.CONTROL:Kurogane.REPAIR)).is(PARTS.get("repair"))
                  )return;
         var storage=l.getBlockEntity(a.offset(Kurogane.HOLD));
         net.minecraft.world.Container box=storage instanceof CarrierMachine m?m.cargo:storage instanceof ChestBlockEntity chest?chest:null;

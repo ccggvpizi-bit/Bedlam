@@ -98,6 +98,7 @@ final class SableRaidShips {
             flight.putBoolean("mk2",true);
             flight.putBoolean("bulkheads",true);
             flight.putBoolean("outpost",true);
+            flight.putBoolean("living",true);
             CarrierLogistics.supply(level,ship.getPlot().getCenterBlock(),flight);
             if (level.getBlockEntity(ship.getPlot().getCenterBlock().offset(Kurogane.HOLD)) instanceof CarrierMachine storage) {
                     var chest=storage.cargo;
@@ -123,7 +124,7 @@ final class SableRaidShips {
         data.put(SHIP_DATA, flight);
         ship.setUserDataTag(data);
         ship.setName(type.title);
-        populate(level, ship.getPlot().getCenterBlock(), type);
+        populate(level, ship.getPlot().getCenterBlock(), type,flight);
         if(type==RaidShipType.ARASAKA) {
             var captain=ModEntities.ANDROID.spawn(level,ship.getPlot().getCenterBlock().offset(10,7,-11),MobSpawnType.STRUCTURE);
             if(captain!=null){
@@ -141,7 +142,7 @@ final class SableRaidShips {
         return true;
     }
 
-    private static void populate(ServerLevel level, BlockPos plotAnchor, RaidShipType type) {
+    private static void populate(ServerLevel level, BlockPos plotAnchor, RaidShipType type, CompoundTag flight) {
         EntityType<? extends Mob> crew = switch (type) {
             case PIRATE -> EntityType.PILLAGER;
             case COURIER -> ModEntities.ENDER_COURIER;
@@ -153,6 +154,7 @@ final class SableRaidShips {
                 if(crew.spawn(level,plotAnchor.offset(side*5,-5,z),MobSpawnType.STRUCTURE) instanceof dev.bedlam.entity.AndroidEntity android){
                     android.setVariant(z==-6?android.VARIANT_MEDIC:z==14?android.VARIANT_RIOT:android.VARIANT_MANTIS);
                     android.setPersistenceRequired();
+                    flight.putUUID("guard"+side+"_"+z,android.getUUID());
                 }
             }
             return;

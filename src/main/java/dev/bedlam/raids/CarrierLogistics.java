@@ -37,6 +37,11 @@ final class CarrierLogistics {
         if(box!=null&&item!=null)box.addItem(new ItemStack(item,count));
     }
 
+    private static void fill(ServerLevel l,BlockPos a,int x,int y,int z,ItemStack stack){
+        if(l.getBlockEntity(a.offset(x,y,z)) instanceof CarrierMachine machine && machine.cargo!=null)
+            machine.cargo.addItem(stack);
+    }
+
     // Only called on initial assembly, never on a level load or repair.
     static void supply(ServerLevel l,BlockPos a,CompoundTag p){
         var sidearm=ModItems.weaponItem(WeaponKind.GLOCK19);
@@ -45,13 +50,39 @@ final class CarrierLogistics {
         stock(l,a,12,24,ModItems.weaponModItem(WeaponModKind.RED_DOT),1);
         stock(l,a,12,24,ModItems.CLEANING_KIT,1);
         stock(l,a,-10,25,ModItems.BIONIC_SCRAP,3);
-        stock(l,a,-10,25,ModItems.BIONIC_ARMS,1);
+        fill(l,a,10,-5,22,new ItemStack(ModItems.weaponItem(WeaponKind.SVT40)));
+        fill(l,a,12,-5,22,new ItemStack(ModItems.weaponItem(WeaponKind.P90)));
+        fill(l,a,14,-5,22,new ItemStack(ModItems.weaponItem(WeaponKind.M16)));
+        fill(l,a,11,-5,47,new ItemStack(ModItems.weaponModItem(WeaponModKind.QUICK_MAG)));
+        stock(l,a,12,24,ModItems.AMMO_RIFLE,12);
+        fill(l,a,-10,-5,22,new ItemStack(ModItems.BIONIC_ARMS));
+        fill(l,a,-12,-5,22,new ItemStack(ModItems.BIONIC_LEGS));
+        fill(l,a,-14,-5,22,new ItemStack(ModItems.BIONIC_EYES));
+        fill(l,a,-7,-5,-4,new ItemStack(ModItems.BIONIC_SCRAP,2));
+        fill(l,a,-15,-5,-4,new ItemStack(ModItems.IMMUNOBLOCKER));
+        fill(l,a,-10,-5,-46,new ItemStack(Items.COOKED_CHICKEN,4));
+        for(int z:new int[]{-46,36,39,42}){
+            fill(l,a,-12,-5,z,new ItemStack(Items.BAKED_POTATO,5));
+            fill(l,a,-12,-5,z,net.minecraft.world.item.alchemy.PotionContents.createItemStack(
+                    Items.POTION,net.minecraft.world.item.alchemy.Potions.WATER));
+            if(z>0)fill(l,a,10,-5,z,new ItemStack(z==39?Items.IRON_PICKAXE:Items.IRON_INGOT));
+        }
+        for(int z=-40;z<=-7;z+=11){
+            fill(l,a,-9,1,z-4,new ItemStack(Items.IRON_NUGGET,6));
+            fill(l,a,-17,1,z+4,new ItemStack(Items.BREAD,2));
+        }
+        for(int x:new int[]{-6,-8,-10})fill(l,a,x,-5,51,new ItemStack(Items.GOLDEN_CARROT,2));
         stock(l,a,-15,1,ModItems.IMMUNOBLOCKER,1);
         stock(l,a,-15,1,ModItems.ANTIRAD_INJECTOR,1);
         stock(l,a,-10,36,Items.BREAD,5);
         stock(l,a,-10,39,Items.COOKED_BEEF,3);
         stock(l,a,-10,42,ModItems.IMMUNOBLOCKER,1);
         stock(l,a,-8,-46,Items.BAKED_POTATO,4);
+        stock(l,a,-8,-46,Items.WHEAT,6);
+        stock(l,a,-8,-46,Items.EGG,2);
+        stock(l,a,9,44,CarrierParts.PARTS.get("armor").asItem(),3);
+        stock(l,a,9,44,Items.COPPER_INGOT,4);
+        stock(l,a,12,24,ModItems.weaponModItem(WeaponModKind.EXTENDED_MAG),1);
         stock(l,a,-11,48,ModItems.ANTIRAD_INJECTOR,1);
         stock(l,a,9,44,Items.IRON_INGOT,12);
         stock(l,a,9,44,ModItems.NANO_REPAIR_KIT,1);
@@ -99,7 +130,7 @@ final class CarrierLogistics {
     private static void radio(ServerLevel l,ServerSubLevel ship,CompoundTag p,BlockPos a){
         long now=l.getGameTime();
         if(!OutpostRules.request(p.hasUUID("owner"),p.getBoolean("called"),linked(l,a,p),
-                EventManager.isEnabled() && EventManager.currentEvent() instanceof SkyRaidersEvent,now<p.getLong("alert"))){
+                EventManager.isEnabled() && EventManager.currentEvent() instanceof SkyRaidersEvent,now<p.getLong("alert") && (!p.getBoolean("living")||CarrierSecurity.level(p,now)>0))){
             p.remove("dispatch");return;
         }
         var near=ship.logicalPose().transformPosition(Vec3.atCenterOf(a));

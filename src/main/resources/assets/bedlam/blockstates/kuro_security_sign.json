@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=south": {
+      "model": "bedlam:block/kuro_security_sign",
+      "y": 0
+    },
+    "facing=west": {
+      "model": "bedlam:block/kuro_security_sign",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "bedlam:block/kuro_security_sign",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "bedlam:block/kuro_security_sign",
+      "y": 270
+    }
+  }
+}

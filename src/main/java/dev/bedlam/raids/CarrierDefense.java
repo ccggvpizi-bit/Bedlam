@@ -30,9 +30,11 @@ final class CarrierDefense {
             if(Math.abs(local.x)<23 && Math.abs(local.z)<65 && local.y<18 && local.y>-13)continue;
             target=player;nearest=distance;
         }
-        boolean alert=!p.hasUUID("owner")&&now<p.getLong("alert");
-        if(target!=null && now%40==0){
+        int tier=p.getBoolean("living")?CarrierSecurity.level(p,now):2;
+        boolean alert=tier>=1&&!p.hasUUID("owner")&&now<p.getLong("alert");
+        if(tier>=2 && target!=null && now%(tier==3?20:40)==0){
             for(int side:new int[]{-1,1})for(int z:new int[]{-48,18,33}){
+                if(z>0 && now<p.getLong("sectorUntil"))continue;
                 var pos=a.offset(side*12,2,z);
                 if(!l.getBlockState(pos).is(CarrierParts.PARTS.get("turret")))continue;
                 Vec3 muzzle=pose.transformPosition(Vec3.atCenterOf(pos).add(0,1.1,0));
@@ -90,7 +92,7 @@ final class CarrierDefense {
             else if(target==null)drone.destination=center.add(Math.cos(angle)*38,24,Math.sin(angle)*53);
             else {
                 drone.destination=target.position().add(12*Math.cos(angle),9,12*Math.sin(angle));
-                if(now%60==i*10 && drone.distanceToSqr(target)<40*40)shoot(l,drone.getEyePosition(),target);
+                if(now%(tier==3?40:60)==i*10 && drone.distanceToSqr(target)<40*40)shoot(l,drone.getEyePosition(),target);
             }
         }
     }

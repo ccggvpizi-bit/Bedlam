@@ -3,6 +3,7 @@ import json,struct,zlib,math
 base=Path(__file__).resolve().parents[1]/'src/main/resources'
 a=base/'assets/bedlam'
 names={"arms":"01 Арсенал","bio":"02 Бионика","food":"03 Снабжение","shop":"04 Ремонт","radio":"Связь","farm":"Гидропоника","mess":"Столовая","rest":"Отдых","gym":"Тренировка","air":"Ангар","sos":"Аварийный пост","link":"Узел связи","grow":"Управление поливом","service":"Техобслуживание звена","issue":"Выдача оружия","gunwall":"Стенд вооружения","prosthesis":"Стойка протезов","greens":"Гидропонная колонна","cooler":"Холодильник","table":"Обеденный стол","stove":"Кухонный модуль","berth":"Койка экипажа","sofa":"Диван","target":"Мишень","hoist":"Монтажный стенд","rail":"Направляющая","hatch":"Техлюк","cross":"Медицинский шкаф","toolbox":"Верстак механика","aerial":"Радиоантенна","screen":"Инфопанель","emergency":"Аварийный комплект","stores":"Ресурсы отсека","steps":"Палубный трап","cargo":"Склад запчастей","med":"Медблок","data":"Серверная","core":"Реакторный зал","bay":"Грузовой отсек","ops":"Рубка","fuel":"Цистерны","bunk":"Каюты","map":"Тактическая проекция","trim":"Световая дорожка","turret_head":"Поворотная башня","rim":"Кольцо сопла","plasma":"Ионная решётка","lamp":"Потолочный светильник","bed":"Медицинская капсула","locker":"Сейф экипажа","console":"Бортовой компьютер","rack":"Серверная стойка","tank":"Морская цистерна","seat":"Командное кресло","engineering":"Распределитель H₂","pump":"Океанический насос","server":"Сервер безопасности","repair":"Ремонтный узел Кинцуги","turret":"Башня Райдзин","interceptor":"Перехватчик"}
+names.update(repair_sign='Управление ремонтом',security_sign='Сервер безопасности • DATA',bridge_sign='Мостик • OPS',override='Аварийный пульт',shutter='Бронешторка')
 def dump(p,v):p.write_text(json.dumps(v,ensure_ascii=False,indent=2)+'\n','utf8')
 lang=a/'lang/ru_ru.json'
 d=json.loads(lang.read_text('utf-8-sig'))
@@ -55,7 +56,7 @@ for n in ('h900','m12','rev30','vt60'):
   box(2+x*.65,2+y*.65,3,3.6+x*.65,3.6+y*.65,6,'ice' if n!='rev30' else 'gold')
  box(6,6,1,10,10,6,'white')
  save(n)
-for n in ('link','grow','service','issue','helm','server','repair','pump','engineering','console','breaker'):
+for n in ('override','link','grow','service','issue','helm','server','repair','pump','engineering','console','breaker'):
  if n in ('issue','service','link','grow'):
   accent=dict(issue='red',service='gold',link='ice',grow='mint')[n]
   for x in (0,14):box(x,2,1,x+2,5,14,accent)
@@ -118,7 +119,7 @@ save('cargo')
 box(2,0,2,14,10,14,'black');box(-3,10,-3,19,12,19,'steel');box(-2,12,-2,18,12.4,18,'display')
 for x in (3,10):box(x,16,0,x+3,17,17,'ice')
 box(1,16,3,15,17.2,9,'ice');box(7,17,4,10,20,7,'glass');save('map')
-for n in ('link','grow','service','issue','console','seat','engineering','pump','helm','repair','server','breaker','steps'):
+for n in ('override','link','grow','service','issue','console','seat','engineering','pump','helm','repair','server','breaker','steps'):
  dump(a/f'blockstates/kuro_{n}.json',{'variants':{'facing='+f:{'model':'bedlam:block/kuro_'+n,'y':rot} for f,rot in [('south',0),('west',90),('north',180),('east',270)]}})
 
 # Section-specific fixtures. All coordinates in sixteenths of a block.
@@ -128,18 +129,12 @@ def plinth():
  box(0,0,0,16,2,16,'black')
  for x in (1,13):box(x,2,1,x+2,29,3,'steel')
  box(0,28,0,16,30,16,'steel');box(2,27,4,14,28,13,'white')
-plinth()
-for h in (6,14,22):
- box(1,h,4,15,h+2,7,'black');box(3,h+2,5,11,h+3,7,'red')
- box(3,h-2,5,5,h,7,'steel');box(8,h-2,5,10,h,7,'gold')
- box(2,h+3,5,5,h+4,7,'display')
-save('gunwall')
-plinth()
-for x in (3,10):
- box(x,19,6,x+3,25,10,'white');box(x+.5,16,7,x+2.5,19,9,'red')
- box(x,8,6,x+3,16,10,'steel');box(x+.5,5,7,x+2.5,8,9,'ice')
- for f in (0,1,2):box(x+f,3,7.5,x+f+.65,5,9,'black')
-save('prosthesis')
+for n,accent in [('gunwall','red'),('prosthesis','ice')]:
+ plinth()
+ box(1,2,1,15,28,2,'black')
+ for x in (2,13):box(x,3,2,x+1,27,3,accent)
+ box(2,2,4,14,3,13,'steel')
+ save(n)
 plinth()
 for h in (3,11,19):
  box(1,h,3,15,h+2,15,'white');box(2,h+2,4,14,h+2.4,14,'ice')
@@ -222,3 +217,21 @@ for n,color in colors.items():
 
 for n in colors:
  dump(a/f'blockstates/kuro_{n}.json',{'variants':{'facing='+f:{'model':'bedlam:block/kuro_'+n,'y':rot} for f,rot in [('south',0),('west',90),('north',180),('east',270)]}})
+
+for n,words,accent in [('repair_sign',('REPAIR','CONTROL'),(255,215,48)),('security_sign',('SECURITY','SERVER'),(70,200,255)),('bridge_sign',('OPS','BRIDGE'),(255,70,78))]:
+ def letters(x,y):
+  word=words[y//16]
+  col=x-(16-2*len(word))
+  row=(y%16-3)//2
+  if y in (0,31) or (0<=col<4*len(word) and col%4<3 and 0<=row<5 and int(font[word[col//4]][row])&(4>>(col%4))):return (*accent,255)
+  return (7,14,24,255)
+ tex(n,letters)
+ box(6,13,7,10,16,9,'steel')
+ box(0,2,6,16,13,10,n)
+ save(n)
+ dump(a/f'blockstates/kuro_{n}.json',{'variants':{'facing='+f:{'model':'bedlam:block/kuro_'+n,'y':rot} for f,rot in [('south',0),('west',90),('north',180),('east',270)]}})
+box(5,0,0,11,16,16,'black')
+for y in (0,4,8,12):box(4,y,0,12,y+3,16,'red' if y==8 else 'steel')
+save('shutter')
+dump(a/'models/block/shutter_clear.json',{'textures':{'particle':'bedlam:block/k2_steel'},'elements':[]})
+dump(a/'blockstates/kuro_shutter.json',{'variants':{'open=true':{'model':'bedlam:block/shutter_clear'},'open=false':{'model':'bedlam:block/kuro_shutter'}}})

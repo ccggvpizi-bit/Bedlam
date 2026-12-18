@@ -16,6 +16,18 @@ final class OutpostRules {
         return !owner&&!called&&connected&&raid&&alert;
     }
 
+    static int stage(boolean owner,boolean offline,boolean hacked){
+        return owner?4:!offline?1:!hacked?2:3;
+    }
+    static int escalate(int current,boolean mistake,boolean due){
+        return Math.min(3,current+(mistake||due?1:0));
+    }
+    static boolean capturable(boolean owner,boolean offline,boolean hacked,boolean authorized){
+        return stage(owner,offline,hacked)==3 && authorized;
+    }
+    static boolean protectedPart(boolean carrier,boolean part,boolean creative){
+        return carrier&&part&&!creative;
+    }
     static boolean validTouch(int token,int received,int button,int count){
         return token==received && button>=0 && button<count;
     }

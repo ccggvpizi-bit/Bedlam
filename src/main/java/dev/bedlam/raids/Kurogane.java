@@ -23,6 +23,8 @@ final class Kurogane {
     static final List<Jet> JETS = extended();
     static final BlockPos ENGINEERING = new BlockPos(11,7,-9);
     static final BlockPos SERVER = new BlockPos(10,-5,16);
+    static final BlockPos CONTROL = new BlockPos(11,-5,44);
+    static final BlockPos SOS = new BlockPos(-9,-5,49);
     static final BlockPos REPAIR = new BlockPos(-10,-5,-37);
     static final BlockPos PUMP = new BlockPos(12,7,-14);
     private static List<Jet> extended() {
@@ -302,7 +304,7 @@ final class Kurogane {
             blocks.put(new BlockPos(-12,-2,z),Blocks.SPRUCE_TRAPDOOR.defaultBlockState()
                     .setValue(BlockStateProperties.HALF,net.minecraft.world.level.block.state.properties.Half.BOTTOM).setValue(BlockStateProperties.OPEN,true).setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.NORTH));
         }
-        face(-10,-5,-37,"repair",Direction.SOUTH);
+        face(-10,-5,-37,"override",Direction.SOUTH);
         face(10,-5,16,"server",Direction.NORTH);
         face(9,7,-9,"helm",Direction.NORTH);
         face(11,7,-9,"engineering",Direction.NORTH);
@@ -398,7 +400,20 @@ final class Kurogane {
             put(12,-5,z,"hoist");put(10,-5,z,"toolbox");
         }
         put(-9,-5,44,"tank");put(9,-5,44,"stores");
-        face(11,-5,44,"console",Direction.NORTH);
+        face(11,-5,44,"repair",Direction.NORTH);
+        face(-9,-5,49,"override",Direction.NORTH);
+        face(11,-2,44,"repair_sign",Direction.NORTH);
+        face(10,-3,16,"security_sign",Direction.NORTH);
+        face(9,9,-9,"bridge_sign",Direction.NORTH);
+        for(int z=21;z<=22;z++)for(int y=-5;y<=-3;y++)put(4,y,z,"shutter");
+        for(int y=-5;y<=-3;y++)blocks.remove(new BlockPos(14,y,20));
+        face(14,-2,20,"arms",Direction.NORTH);
+        face(7,-2,40,"repair_sign",Direction.NORTH);
+        // Corridor signs face the centre aisle, clear of the two doorways and the shutter.
+        face(4,-4,17,"security_sign",Direction.WEST);
+        face(4,-4,24,"repair_sign",Direction.WEST);
+        face(-4,-4,5,"bridge_sign",Direction.EAST);
+        face(7,-2,15,"security_sign",Direction.NORTH);
         for(int x:new int[]{6,8,10}){
             put(x,-5,51,"target");
             put(x,-6,48,"stripe");

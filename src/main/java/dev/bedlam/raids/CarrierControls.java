@@ -20,7 +20,7 @@ import static dev.bedlam.raids.CarrierParts.PARTS;
 
 @EventBusSubscriber(modid="bedlam")
 public final class CarrierControls {
-    static final java.util.List<String> LEGENDS=java.util.List.of("arms","bio","food","shop","radio","farm","mess","rest","gym","air","sos","map","med","data","core","fuel","bay","ops","bunk");
+    static final java.util.List<String> LEGENDS=java.util.List.of("repair_sign","security_sign","bridge_sign","arms","bio","food","shop","radio","farm","mess","rest","gym","air","sos","map","med","data","core","fuel","bay","ops","bunk");
     @SubscribeEvent
     public static void stop(net.neoforged.neoforge.event.server.ServerStoppedEvent event){
         CarrierTerminal.active.clear();
@@ -28,6 +28,30 @@ public final class CarrierControls {
     @SubscribeEvent
     public static void logout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event){
         if(event.getEntity() instanceof ServerPlayer player)CarrierTerminal.active.remove(player);
+    }
+    @SubscribeEvent
+    public static void onBlast(net.neoforged.neoforge.event.level.ExplosionEvent.Detonate event){
+        if(!(event.getLevel() instanceof net.minecraft.server.level.ServerLevel level)||!ModList.get().isLoaded("sable"))return;
+        event.getAffectedBlocks().removeIf(pos->{
+            if(!level.hasChunkAt(pos))return false;
+            var block=level.getBlockState(pos).getBlock();
+            return (block==PARTS.get("repair")||block==PARTS.get("helm")||block==PARTS.get("server")
+                    ||block==PARTS.get("override")||block==PARTS.get("engineering")||block==PARTS.get("breaker"))
+                    &&CarrierSecurity.carrier(level,pos)!=null;
+        });
+    }
+    @SubscribeEvent
+    public static void onBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent event){
+        if(event.getPlayer() instanceof ServerPlayer player && ModList.get().isLoaded("sable")
+                && CarrierSecurity.protectedBlock(player,event.getPos()))event.setCanceled(true);
+    }
+    @SubscribeEvent
+    public static void onMine(PlayerInteractEvent.LeftClickBlock event){
+        if(event.getEntity() instanceof ServerPlayer player && ModList.get().isLoaded("sable")
+                && CarrierSecurity.protectedBlock(player,event.getPos())){
+            event.setCanceled(true);
+            if(player.tickCount%10==0)say(player,"Защита корпуса • используй бортовые системы");
+        }
     }
     @SubscribeEvent
     public static void captainDrop(net.neoforged.neoforge.event.entity.living.LivingDropsEvent event) {
@@ -46,6 +70,10 @@ public final class CarrierControls {
         var level=event.getLevel();
         BlockPos pos=event.getPos();
         var block=level.getBlockState(pos).getBlock();
+        if(event.getEntity() instanceof ServerPlayer user && PARTS.containsValue(block) && ModList.get().isLoaded("sable")){
+            var vessel=CarrierSecurity.carrier(user.serverLevel(),pos);
+            if(vessel!=null&&!CarrierSecurity.near(user,vessel,pos)){event.setCanceled(true);return;}
+        }
         for(String id:LEGENDS){
             if(block!=PARTS.get(id))continue;
             event.setCanceled(true);
@@ -54,15 +82,15 @@ public final class CarrierControls {
                 var data=new net.minecraft.nbt.CompoundTag();
                 data.putString("title","Куроганэ • нижняя палуба");
                 data.putString("plan",id);
-                if(ModList.get().isLoaded("sable"))data.putBoolean("outpost",outpost(player,pos));
+                if(ModList.get().isLoaded("sable"))CarrierTerminal.attachPlan(player,pos,id,data);
                 CarrierLink.send(player,data);
             }
             return;
         }
-        if(block==PARTS.get("cargo") || block==PARTS.get("stores")){
+        if(CarrierMachine.storage(block)){
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.SUCCESS);
-            if(event.getEntity() instanceof ServerPlayer player && level.getBlockEntity(pos) instanceof CarrierMachine m && m.cargo!=null)
+            if(event.getEntity() instanceof ServerPlayer player && level.getBlockEntity(pos) instanceof CarrierMachine m && m.cargo!=null && !player.isSpectator() && m.cargo.stillValid(player))
                 player.openMenu(new net.minecraft.world.SimpleMenuProvider((id,inv,u)->net.minecraft.world.inventory.ChestMenu.threeRows(id,inv,m.cargo),block.getName()));
             return;
         }
@@ -83,12 +111,6 @@ public final class CarrierControls {
             say(player,(core.intact() ? "R-9" : "Нарушена оболочка R-9")+" • Стержни "+core.rods+
                     " • Заряд "+core.charge+" • Вода "+core.water.getFluidAmount()+" • H₂ "+core.fuel.getFluidAmount());
         } else if (ModList.get().isLoaded("sable")) control(player,pos);
-    }
-
-    private static boolean outpost(ServerPlayer player,BlockPos pos){
-        if(!(Sable.HELPER.getContaining(player.serverLevel(),pos) instanceof ServerSubLevel ship))return false;
-        var tag=ship.getUserDataTag();
-        return tag!=null && tag.getCompound("bedlam_raid_ship").getBoolean("outpost");
     }
 
     private static void control(ServerPlayer player,BlockPos pos) {

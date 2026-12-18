@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "open=true": {
+      "model": "bedlam:block/shutter_clear"
+    },
+    "open=false": {
+      "model": "bedlam:block/kuro_shutter"
+    }
+  }
+}

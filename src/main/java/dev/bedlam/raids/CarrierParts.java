@@ -54,17 +54,19 @@ public final class CarrierParts {
             helper.register(Bedlam.id("flowing_hydrogen"), flowing = new BaseFlowingFluid.Flowing(properties));
         });
         event.register(Registries.BLOCK, helper -> {
-            for (String name : new String[]{"arms","bio","food","shop","radio","farm","mess","rest","gym","air","sos","link","grow","service","issue","gunwall","prosthesis","greens","cooler","table","stove","berth","sofa","target","hoist","rail","hatch","cross","toolbox","aerial","screen","emergency","stores","steps","cargo","med","data","core","bay","ops","fuel","bunk","map","trim","turret_head","rim","plasma","lamp","bed","locker","console","rack","tank","seat","engineering","pump","server","repair","turret","interceptor","armor","deck","stripe","vent","beacon","window","pipe","shield",
+            for (String name : new String[]{"repair_sign","security_sign","bridge_sign","override","shutter","arms","bio","food","shop","radio","farm","mess","rest","gym","air","sos","link","grow","service","issue","gunwall","prosthesis","greens","cooler","table","stove","berth","sofa","target","hoist","rail","hatch","cross","toolbox","aerial","screen","emergency","stores","steps","cargo","med","data","core","bay","ops","fuel","bunk","map","trim","turret_head","rim","plasma","lamp","bed","locker","console","rack","tank","seat","engineering","pump","server","repair","turret","interceptor","armor","deck","stripe","vent","beacon","window","pipe","shield",
                     "r9","helm","breaker","h900","vt60","m12","rev30","gyro"}) {
-                var props = BlockBehaviour.Properties.of().strength(4F, 12F).sound(SoundType.METAL);
-                if (java.util.Set.of("arms","bio","food","shop","radio","farm","mess","rest","gym","air","sos","greens","screen","med","data","core","bay","ops","fuel","bunk","map","trim","lamp","plasma","r9","beacon").contains(name)) props.lightLevel(state -> 15);
+                var props = BlockBehaviour.Properties.of().strength(name.equals("armor")?18F:7F, 12F).sound(SoundType.METAL);
+                if (java.util.Set.of("repair_sign","security_sign","bridge_sign","arms","bio","food","shop","radio","farm","mess","rest","gym","air","sos","greens","screen","med","data","core","bay","ops","fuel","bunk","map","trim","lamp","plasma","r9","beacon").contains(name)) props.lightLevel(state -> 15);
+                if(name.endsWith("_sign")||name.equals("override"))props.lightLevel(state->10);
                 if (java.util.Set.of("console","engineering","server","pump","repair","helm","bed","rack").contains(name)) props.lightLevel(state -> 7);
                 if (!java.util.Set.of("armor","stripe","deck","vent","rim","plasma","beacon").contains(name)) props.noOcclusion();
                 if (name.equals("interceptor") || name.equals("seat") || name.equals("sofa")) props.noCollission();
                 Block block = switch (name) {
                     case "steps" -> new StairBlock(Blocks.IRON_BLOCK.defaultBlockState(),props){};
-                    case "arms","bio","food","shop","radio","farm","mess","rest","gym","air","sos","med","data","core","bay","ops","fuel","bunk","link","grow","service","issue","console","seat","engineering","pump","helm","repair","server","breaker" -> new Station(props);
-                    case "stores","cargo","h900","vt60","m12","rev30","r9","turret" -> new MachineBlock(props);
+                    case "shutter" -> new Shutter(props);
+                    case "repair_sign","security_sign","bridge_sign","override","arms","bio","food","shop","radio","farm","mess","rest","gym","air","sos","med","data","core","bay","ops","fuel","bunk","link","grow","service","issue","console","seat","engineering","pump","helm","repair","server","breaker" -> new Station(props);
+                    case "gunwall","prosthesis","cooler","toolbox","stove","cross","emergency","stores","cargo","h900","vt60","m12","rev30","r9","turret" -> new MachineBlock(props);
                     default -> new Block(props);
                 };
                 PARTS.put(name, block);
@@ -86,6 +88,20 @@ public final class CarrierParts {
     public static void capabilities(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, machines, (machine, side) ->
                 machine.cargo!=null||machine.turret()?null:machine.reactor() && side != net.minecraft.core.Direction.DOWN ? (machine.marine ? null : machine.water) : machine.fuel);
+    }
+
+    static final class Shutter extends Block {
+        Shutter(BlockBehaviour.Properties props){
+            super(props.dynamicShape());
+            registerDefaultState(defaultBlockState().setValue(BlockStateProperties.OPEN,true));
+        }
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){
+            b.add(BlockStateProperties.OPEN);
+        }
+        @Override protected net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state,
+                net.minecraft.world.level.BlockGetter l,BlockPos pos,net.minecraft.world.phys.shapes.CollisionContext ctx){
+            return state.getValue(BlockStateProperties.OPEN)?net.minecraft.world.phys.shapes.Shapes.empty():Block.box(6,0,0,10,16,16);
+        }
     }
 
     static final class Station extends Block {

@@ -16,14 +16,15 @@ import net.minecraft.world.phys.Vec3;
 import static dev.bedlam.raids.CarrierParts.PARTS;
 
 final class CarrierTerminal {
-    static final List<String> types=List.of("link","grow","issue","service","helm","engineering","pump","server","repair","bed","locker","console","breaker");
+    static final List<String> types=List.of("override","link","grow","issue","service","helm","engineering","pump","server","repair","bed","locker","console","breaker");
     static final Map<ServerPlayer,CarrierTerminal> active=new WeakHashMap<>();
     static boolean accepts(Block b){return types.stream().anyMatch(k->PARTS.get(k)==b);}
     final ServerSubLevel ship;
     final CompoundTag p;
     final BlockPos pos;
     final String type;
-    final long expires;
+    long expires,lastPoll;
+    boolean overrideCode;
     int target,score;
     long until;
     boolean arcade(){
@@ -55,7 +56,8 @@ final class CarrierTerminal {
                 case "engineering"->rel.equals(Kurogane.ENGINEERING);
                 case "pump"->rel.equals(Kurogane.PUMP);
                 case "server"->rel.equals(Kurogane.SERVER);
-                case "repair"->rel.equals(Kurogane.REPAIR);
+                case "repair"->rel.equals(p.getBoolean("living")?Kurogane.CONTROL:Kurogane.REPAIR);
+                case "override"->p.getBoolean("living")&&(rel.equals(Kurogane.REPAIR)||rel.equals(Kurogane.SOS));
                 case "breaker"->rel.equals(Kurogane.BREAKER);
                 default->true;
             })return;
@@ -65,23 +67,56 @@ final class CarrierTerminal {
             return;
         }
     }
+    static void attachPlan(ServerPlayer u,BlockPos pos,String type,CompoundTag d){
+        var ship=CarrierSecurity.carrier(u.serverLevel(),pos);
+        if(!CarrierSecurity.near(u,ship,pos))return;
+        var p=ship.getUserDataTag().getCompound("bedlam_raid_ship");
+        d.putBoolean("outpost",p.getBoolean("outpost"));
+        int y=pos.getY()-ship.getPlot().getCenterBlock().getY();
+        d.putString("deck",y>=7?"03 • OPS":y>=0?"02 • AIR":"01 • БАЗА");
+        if(!p.getBoolean("living"))return;
+        var panel=new CarrierTerminal(u,ship,p,pos,type);
+        active.put(u,panel);
+        d.putInt("token",panel.token=u.getRandom().nextInt());
+        CarrierSecurity.describe(p,u.level().getGameTime(),d);
+    }
     boolean valid(ServerPlayer u){
-        return u.isAlive() && !u.isSpectator() && !ship.isRemoved() && u.level()==ship.getLevel()
-            && u.level().getGameTime()<expires && u.level().getBlockState(pos).is(PARTS.get(type))
-            && Math.min(u.distanceToSqr(ship.logicalPose().transformPosition(Vec3.atCenterOf(pos))),
-                    u.distanceToSqr(Vec3.atCenterOf(pos)))<49;
+        return u.level().getGameTime()<expires && CarrierSecurity.near(u,ship,pos)
+                && CarrierSecurity.carrier(u.serverLevel(),pos)==ship
+                && ship.getUserDataTag().getCompound("bedlam_raid_ship")==p
+                && u.level().getBlockState(pos).is(PARTS.get(type));
     }
     static void touch(ServerPlayer u,int token,int k){
         var s=active.get(u);
-        if(s==null||!OutpostRules.validTouch(s.token,token,k,s.buttons)||!s.valid(u))return;
+        if(s==null||s.token!=token)return;
+        long now=u.level().getGameTime();
+        if(k==-1 && now-s.lastPoll<15)return;
+        if(!s.valid(u)){s.close(u);return;}
+        if(k==-1 && s.p.getBoolean("living")){
+            s.lastPoll=now;
+            s.expires=now+1200;
+            var d=new CompoundTag();
+            d.putInt("token",token);d.putBoolean("refresh",true);
+            CarrierSecurity.describe(s.p,now,d);
+            CarrierLink.send(u,d);
+            return;
+        }
+        if(!OutpostRules.validTouch(s.token,token,k,s.buttons))return;
         s.buttons=0;
         if(s.act(u,k))s.render(u);
     }
     boolean captain(ServerPlayer u){return p.hasUUID("owner")&&p.getUUID("owner").equals(u.getUUID());}
     boolean crew(ServerPlayer u){return captain(u)||p.hasUUID("owner") && u.getUUID().toString().equals(p.getString("mate"));}
+    boolean hasCard(ServerPlayer u){
+        var stack=u.getMainHandItem();
+        var tag=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();
+        return stack.is(CarrierParts.card)&&tag.hasUUID("serial")&&p.hasUUID("serial")
+                &&tag.getUUID("serial").equals(p.getUUID("serial"));
+    }
     boolean locked(ServerPlayer u){
         return !crew(u) && switch(type){
             case "server"->!p.getBoolean("hacked");
+            case "helm"->p.getBoolean("living") && CarrierSecurity.stage(p)==3 && !overrideCode && !hasCard(u);
             case "bed","locker","issue"->!p.getBoolean("access"+u.getUUID());
             default->false;
         };
@@ -91,6 +126,7 @@ final class CarrierTerminal {
         d.putInt("token",token=u.getRandom().nextInt());
         d.putString("title",PARTS.get(type).getName().getString().replace("Арасака • ",""));
         d.putString("state","Ход "+p.getInt("speed")+"   Высота "+(int)p.getDouble("altitude")+"   H₂ → тяга "+(50+p.getInt("bias")*25)+"%");
+        CarrierSecurity.describe(p,u.level().getGameTime(),d);
         String keys;
         if(arcade()){
             d.putString("title","REST • Реакция");
@@ -106,10 +142,14 @@ final class CarrierTerminal {
             d.putString("title","Каюта • "+u.getGameProfile().getName());
             d.putString("state","Личный терминал");
             keys="Хранилище|План";
+        }else if(type.equals("server")&&!p.getBoolean("offline")&&!p.hasUUID("owner")){
+            d.putString("state","Кинцуги восстанавливает защиту DATA");
+            hint=p.getBoolean("living")?"Отключи REPAIR CONTROL в BAY 04":"Отключи ремонт через вентиляцию";
+            keys="Проверить";
         }else if(locked(u)){
             d.putString("state","Код • "+(guess==0?"_":guess)+"    Попытка "+(tries+1)+"/10");
             keys="1|2|3|4|5|6|7|8|9";
-            if(hint.isEmpty())hint="Три цифры. Сравни код с подсказкой.";
+            if(hint.isEmpty())hint=type.equals("helm")?"Нет карты • резервный код OPS, цифры 1–9":"Три цифры 1–9. Сравни с подсказкой.";
         } else keys=switch(type){
             case "link"->{
                 boolean on=CarrierLogistics.linked(u.serverLevel(),ship.getPlot().getCenterBlock(),p);
@@ -142,7 +182,16 @@ final class CarrierTerminal {
             }
             case "bed"->"Лечение";
             case "locker"->"Открыть";
-            case "repair"->p.getBoolean("offline")?"Включить":"Отключить";
+            case "override"->{
+                d.putString("state","Аварийный пульт • SOS / TECH");
+                if(hint.isEmpty())hint="Сектор • вход 01 и носовые башни";
+                yield "Тишина 60с|Сектор 90с|Обновить";
+            }
+            case "repair"->{
+                d.putString("state",p.getBoolean("offline")?"Ремонт остановлен":"Ремонт корпуса и защита DATA активны");
+                if(hint.isEmpty()&&p.getBoolean("living"))hint="Отключение откроет взлом DATA";
+                yield p.getBoolean("offline")?(p.getBoolean("living")&&!captain(u)?"Проверить":"Включить"):"Отключить";
+            }
             case "server"->"Диагностика";
             case "breaker"->"Авар. стоп";
             default->"Ближний → H₂|Снять допуск|Состояние";
@@ -171,7 +220,7 @@ final class CarrierTerminal {
             if(k==0)storage(u);
             else {
                 var d=new CompoundTag();
-                d.putBoolean("outpost",true);d.putString("plan","bunk");d.putString("title","Схема базы");
+                attachPlan(u,pos,type,d);d.putString("plan","bunk");d.putString("title","Схема базы");
                 CarrierLink.send(u,d);
             }
             return false;
@@ -183,10 +232,16 @@ final class CarrierTerminal {
             if(guess!=secret){
                 hint=guess+(guess<secret?"  •  код больше":"  •  код меньше");
                 guess=0;
-                if(++tries==10){close(u);return false;}
+                if(type.equals("server")||type.equals("helm"))CarrierSecurity.escalate(p,now,true);
+                if(++tries==10){
+                    tries=0;
+                    secret=111+100*u.getRandom().nextInt(9)+10*u.getRandom().nextInt(9)+u.getRandom().nextInt(9);
+                    hint="Код сменился • попробуй снова";
+                }
                 return true;
             }
-            p.putBoolean(type.equals("server")?"hacked":"access"+u.getUUID(),true);
+            if(type.equals("helm"))overrideCode=true;
+            else p.putBoolean(type.equals("server")?"hacked":"access"+u.getUUID(),true);
             hint="Доступ открыт";
             return true;
         }
@@ -233,20 +288,41 @@ final class CarrierTerminal {
                     hint="Ремонт выполнен";
                 }
             }
+            case "override"->{
+                if(p.hasUUID("owner")&&!crew(u)){hint="Нет допуска";break;}
+                if(k==2)break;
+                String cooldown=k==0?"quietReady":"sectorReady";
+                if(p.getLong(cooldown)>now){hint="Перезарядка "+((p.getLong(cooldown)-now+19)/20)+" с";break;}
+                p.putLong(cooldown,now+3600);
+                if(k==0){
+                    p.putLong("quietUntil",now+1200);
+                    p.putLong("nextAlarm",now+2400);
+                    p.remove("dispatch");
+                    hint="Тревога подавлена на 60 с";
+                }else {
+                    p.putLong("sectorUntil",now+1800);
+                    hint="BAY 01 и носовые башни • 90 с";
+                }
+            }
             case "repair"->{
-                if(!p.hasUUID("owner")||captain(u))p.putBoolean("offline",!p.getBoolean("offline"));
+                if(!p.hasUUID("owner")){
+                    if(p.getBoolean("living")){
+                        if(!p.getBoolean("offline"))CarrierSecurity.escalate(p,now,true);
+                        p.putBoolean("offline",true);
+                    }else p.putBoolean("offline",!p.getBoolean("offline"));
+                }else if(captain(u))p.putBoolean("offline",!p.getBoolean("offline"));
                 hint=p.getBoolean("offline")?"Ремонт отключён":"Ремонт активен";
             }
             case "helm"->{
                 if(!p.hasUUID("owner")){
-                    var stack=u.getMainHandItem();
-                    var tag=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();
                     if(!p.getBoolean("offline")||!p.getBoolean("hacked"))hint="Отключи ремонт и взломай сервер";
-                    else if(!stack.is(CarrierParts.card)||!tag.hasUUID("serial")||!tag.getUUID("serial").equals(p.getUUID("serial")))hint="Нужна карта капитана этого борта";
+                    else if(!OutpostRules.capturable(p.hasUUID("owner"),p.getBoolean("offline"),p.getBoolean("hacked"),
+                            hasCard(u)||overrideCode&&p.getBoolean("living")))hint="Нужна карта капитана этого борта";
                     else {
                         p.putUUID("owner",u.getUUID());p.putString("captain",u.getGameProfile().getName());
                         p.putInt("speed",0);p.putInt("bias",-2);p.putBoolean("offline",false);
                         p.putDouble("altitude",ship.logicalPose().position().y());
+                        p.remove("alarm");p.remove("alert");p.remove("nextAlarm");p.remove("dispatch");
                         ship.setName("Куроганэ • "+p.getString("captain"));
                         hint="Захвачено. Распредели H₂ на пульте.";
                     }
