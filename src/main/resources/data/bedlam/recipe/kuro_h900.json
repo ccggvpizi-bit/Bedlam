@@ -1,0 +1,113 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "create"
+    }
+  ],
+  "type": "create:sequenced_assembly",
+  "ingredient": {
+    "item": "minecraft:netherite_ingot"
+  },
+  "loops": 10,
+  "results": [
+    {
+      "id": "bedlam:kuro_h900"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "bedlam:unfinished_h900"
+        },
+        {
+          "item": "create:precision_mechanism"
+        }
+      ],
+      "results": [
+        {
+          "id": "bedlam:unfinished_h900"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "bedlam:unfinished_h900"
+        },
+        {
+          "item": "create:brass_sheet"
+        }
+      ],
+      "results": [
+        {
+          "id": "bedlam:unfinished_h900"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        {
+          "item": "bedlam:unfinished_h900"
+        }
+      ],
+      "results": [
+        {
+          "id": "bedlam:unfinished_h900"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "bedlam:unfinished_h900"
+        },
+        {
+          "item": "minecraft:diamond"
+        }
+      ],
+      "results": [
+        {
+          "id": "bedlam:unfinished_h900"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "bedlam:unfinished_h900"
+        },
+        {
+          "item": "create:sturdy_sheet"
+        }
+      ],
+      "results": [
+        {
+          "id": "bedlam:unfinished_h900"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        {
+          "item": "bedlam:unfinished_h900"
+        }
+      ],
+      "results": [
+        {
+          "id": "bedlam:unfinished_h900"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "bedlam:unfinished_h900"
+  }
+}

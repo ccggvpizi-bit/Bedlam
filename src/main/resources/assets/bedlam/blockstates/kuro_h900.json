@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "bedlam:block/kuro_h900",
+      "x": 0,
+      "y": 0
+    },
+    "facing=south": {
+      "model": "bedlam:block/kuro_h900",
+      "x": 0,
+      "y": 180
+    },
+    "facing=east": {
+      "model": "bedlam:block/kuro_h900",
+      "x": 0,
+      "y": 90
+    },
+    "facing=west": {
+      "model": "bedlam:block/kuro_h900",
+      "x": 0,
+      "y": 270
+    },
+    "facing=down": {
+      "model": "bedlam:block/kuro_h900",
+      "x": 90,
+      "y": 0
+    },
+    "facing=up": {
+      "model": "bedlam:block/kuro_h900",
+      "x": 270,
+      "y": 0
+    }
+  }
+}

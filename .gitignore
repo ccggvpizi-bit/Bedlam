@@ -1,0 +1,47 @@
+# Gradle and local runtime
+.gradle/
+build/
+out/
+run/
+runs/
+.tools/
+gradle.properties
+local.properties
+*.class
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+!vendor/bedlam-core-1.33.0-neoforge-base.jar
+*.rar
+*.zip
+*.7z
+*.log
+*.hprof
+logs/
+saves/
+world/
+crash-reports/
+config/
+server.properties
+eula.txt
+# Private files
+.env
+.env.*
+*.pem
+*.key
+*.jks
+*.keystore
+*.p12
+*.pfx
+credentials*
+secrets*
+# Editors
+.idea/
+.vscode/
+*.iml
+.project
+.classpath
+.settings/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

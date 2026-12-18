@@ -1,0 +1,117 @@
+import java.security.MessageDigest
+
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.80'
+}
+
+group = 'dev.bedlam.animations'
+version = '1.37.2-neoforge'
+
+def baseRelease = file('vendor/bedlam-core-1.33.0-neoforge-base.jar')
+if (!baseRelease.isFile() || MessageDigest.getInstance('SHA-256').digest(baseRelease.bytes).encodeHex().toString() != '415c4c626dc627a48953b8f53619558a310aa8d31ea62bbf3c16dd6f42aeaa45') {
+    throw new GradleException('Missing or modified Bedlam 1.33.0 NeoForge base in vendor/')
+}
+def shipSmoke = providers.gradleProperty('shipSmoke').isPresent()
+def smokeDirectory = { side -> "smoke-${side}-${project.version}${shipSmoke ? '-flight' : ''}" }
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+repositories {
+    exclusiveContent {
+        forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
+}
+
+configurations {
+    shipPhysics {
+        canBeConsumed = false
+        transitive = false
+    }
+    flightSmokeMods {
+        canBeConsumed = false
+        transitive = false
+    }
+}
+
+def extractShipApi = tasks.register('extractShipApi', Copy) {
+    from { zipTree(configurations.shipPhysics.singleFile) }
+    include 'META-INF/jarjar/sable-companion-common-*.jar'
+    eachFile { path = name }
+    includeEmptyDirs = false
+    into(layout.buildDirectory.dir('ship-api'))
+}
+
+neoForge {
+    version = providers.gradleProperty('neoVersion').getOrElse('21.1.247')
+}
+
+dependencies {
+    compileOnly files(baseRelease)
+    shipPhysics 'maven.modrinth:T9PomCSv:fg9dTRz9'
+    flightSmokeMods 'maven.modrinth:LNytGWDc:UjX6dr61'
+    flightSmokeMods 'maven.modrinth:oWaK0Q19:demX2roU'
+    compileOnly files(configurations.shipPhysics, configurations.flightSmokeMods)
+    compileOnly files(layout.buildDirectory.file('ship-api/sable-companion-common-1.21.1-1.6.0.jar'))
+            .builtBy(extractShipApi)
+}
+
+tasks.named('processResources') {
+    inputs.property('bedlamReleaseVersion', project.version.toString())
+    from(zipTree(baseRelease)) {
+        include 'META-INF/neoforge.mods.toml'
+        filter { String line ->
+            if (line == '[[mods]]') {
+                return '[[mixins]]\nconfig = "bedlam_animations.mixins.json"\n\n[[mods]]'
+            }
+            if (line == 'version = "1.33.0-neoforge"') {
+                return "version = \"${inputs.properties.bedlamReleaseVersion}\""
+            }
+            return line
+        }
+    }
+}
+
+tasks.named('jar') {
+    archiveBaseName = 'bedlam-world-core'
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    from(zipTree(baseRelease)) {
+        exclude 'fabric.mod.json', 'assets/bedlam/lang/ru_ru.json', 'META-INF/MANIFEST.MF', 'META-INF/neoforge.mods.toml'
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs.add('-proc:none')
+}
+
+neoForge {
+    runs {
+        client {
+            client()
+            gameDirectory = layout.buildDirectory.dir(smokeDirectory('client')).get().asFile
+        }
+        server {
+            server()
+            gameDirectory = layout.buildDirectory.dir(smokeDirectory('server')).get().asFile
+            programArgument '--initSettings'
+        }
+    }
+}
+
+['client', 'server'].each { side ->
+    def stageRelease = tasks.register("stage${side.capitalize()}Mod", Copy) {
+        from(tasks.named('jar'))
+        if (shipSmoke) {
+            from(configurations.shipPhysics)
+            from(configurations.flightSmokeMods)
+        }
+        into(layout.buildDirectory.dir("${smokeDirectory(side)}/mods"))
+    }
+    tasks.named("run${side.capitalize()}") {
+        dependsOn(stageRelease)
+    }
+}

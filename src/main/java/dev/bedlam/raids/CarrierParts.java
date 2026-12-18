@@ -1,0 +1,137 @@
+package dev.bedlam.raids;
+
+import dev.bedlam.Bedlam;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.fluids.BaseFlowingFluid;
+import net.neoforged.neoforge.fluids.FluidType;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
+import net.neoforged.neoforge.registries.RegisterEvent;
+
+@EventBusSubscriber(modid = "bedlam", bus = EventBusSubscriber.Bus.MOD)
+public final class CarrierParts {
+    static final Map<String, Block> PARTS = new LinkedHashMap<>();
+    static BlockEntityType<CarrierMachine> machines;
+    static Item card;
+    static FluidType gas;
+    static BaseFlowingFluid hydrogen, flowing;
+
+    @SubscribeEvent
+    public static void attributes(net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent event) {
+        event.put(Interceptor.TYPE,net.minecraft.world.entity.Mob.createMobAttributes()
+                .add(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH,32).build());
+    }
+
+    @SubscribeEvent
+    public static void register(RegisterEvent event) {
+        event.register(Registries.ENTITY_TYPE,Bedlam.id("bridge_seat"),()->BridgeSeat.TYPE=
+                net.minecraft.world.entity.EntityType.Builder.of(BridgeSeat::new,net.minecraft.world.entity.MobCategory.MISC)
+                    .sized(.3f,.2f).noSave().noSummon().clientTrackingRange(8).updateInterval(1).build("bedlam:bridge_seat"));
+        event.register(Registries.ENTITY_TYPE,Bedlam.id("interceptor"),()->Interceptor.TYPE=
+                net.minecraft.world.entity.EntityType.Builder.of(Interceptor::new,net.minecraft.world.entity.MobCategory.MISC)
+                    .sized(2.2f,1f).clientTrackingRange(10).updateInterval(2).build("bedlam:interceptor"));
+        event.register(NeoForgeRegistries.Keys.FLUID_TYPES, Bedlam.id("hydrogen"),
+                () -> gas = new FluidType(FluidType.Properties.create().density(71).viscosity(13)) {});
+        event.register(Registries.FLUID, helper -> {
+            var properties = new BaseFlowingFluid.Properties(() -> gas, () -> hydrogen, () -> flowing);
+            helper.register(Bedlam.id("hydrogen"), hydrogen = new BaseFlowingFluid.Source(properties));
+            helper.register(Bedlam.id("flowing_hydrogen"), flowing = new BaseFlowingFluid.Flowing(properties));
+        });
+        event.register(Registries.BLOCK, helper -> {
+            for (String name : new String[]{"steps","cargo","med","data","core","bay","ops","fuel","bunk","map","trim","turret_head","rim","plasma","lamp","bed","locker","console","rack","tank","seat","engineering","pump","server","repair","turret","interceptor","armor","deck","stripe","vent","beacon","window","pipe","shield",
+                    "r9","helm","breaker","h900","vt60","m12","rev30","gyro"}) {
+                var props = BlockBehaviour.Properties.of().strength(4F, 12F).sound(SoundType.METAL);
+                if (java.util.Set.of("med","data","core","bay","ops","fuel","bunk","map","trim","lamp","plasma","r9","beacon").contains(name)) props.lightLevel(state -> 15);
+                if (java.util.Set.of("console","engineering","server","pump","repair","helm","bed","rack").contains(name)) props.lightLevel(state -> 7);
+                if (!java.util.Set.of("armor","stripe","deck","vent","rim","plasma","beacon").contains(name)) props.noOcclusion();
+                if (name.equals("interceptor") || name.equals("seat")) props.noCollission();
+                Block block = switch (name) {
+                    case "steps" -> new StairBlock(Blocks.IRON_BLOCK.defaultBlockState(),props){};
+                    case "console","seat","engineering","pump","helm","repair","server","breaker" -> new Station(props);
+                    case "cargo","h900","vt60","m12","rev30","r9","turret" -> new MachineBlock(props);
+                    default -> new Block(props);
+                };
+                PARTS.put(name, block);
+                helper.register(Bedlam.id("kuro_" + name), block);
+            }
+        });
+        event.register(Registries.ITEM, helper -> {
+            helper.register(Bedlam.id("captain_card"),card=new Item(new Item.Properties().stacksTo(1)));
+            PARTS.forEach((name, block) -> helper.register(Bedlam.id("kuro_" + name), new BlockItem(block, new Item.Properties())));
+            for (String name : new String[]{"h900","vt60","m12","rev30"})
+                helper.register(Bedlam.id("unfinished_" + name), new Item(new Item.Properties().stacksTo(1)));
+        });
+        event.register(Registries.BLOCK_ENTITY_TYPE, Bedlam.id("kuro_machine"), () -> machines =
+                BlockEntityType.Builder.of(CarrierMachine::new, PARTS.values().stream()
+                        .filter(MachineBlock.class::isInstance).toArray(Block[]::new)).build(null));
+    }
+
+    @SubscribeEvent
+    public static void capabilities(RegisterCapabilitiesEvent event) {
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, machines, (machine, side) ->
+                machine.cargo!=null||machine.turret()?null:machine.reactor() && side != net.minecraft.core.Direction.DOWN ? (machine.marine ? null : machine.water) : machine.fuel);
+    }
+
+    static final class Station extends Block {
+        Station(BlockBehaviour.Properties p){
+            super(p);
+            registerDefaultState(defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,net.minecraft.core.Direction.SOUTH));
+        }
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){
+            b.add(BlockStateProperties.HORIZONTAL_FACING);
+        }
+        @Override public BlockState getStateForPlacement(BlockPlaceContext c){
+            return defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,c.getHorizontalDirection().getOpposite());
+        }
+    }
+
+    static final class MachineBlock extends Block implements EntityBlock {
+        MachineBlock(BlockBehaviour.Properties properties) {
+            super(properties);
+        }
+
+        @Override
+        protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+            builder.add(BlockStateProperties.FACING);
+        }
+
+        @Override
+        public BlockState getStateForPlacement(BlockPlaceContext context) {
+            return defaultBlockState().setValue(BlockStateProperties.FACING, context.getClickedFace());
+        }
+
+        @Override
+        protected void onRemove(BlockState state,net.minecraft.world.level.Level level,BlockPos pos,BlockState next,boolean moving){
+            if(!state.is(next.getBlock()) && !moving && !level.isClientSide && level.getBlockEntity(pos) instanceof CarrierMachine m && m.cargo!=null)
+                net.minecraft.world.Containers.dropContents(level,pos,m.cargo);
+            super.onRemove(state,level,pos,next,moving);
+        }
+        @Override
+        public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+            return new CarrierMachine(pos, state);
+        }
+
+        @Override
+        public <T extends BlockEntity> net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(
+                net.minecraft.world.level.Level level, BlockState state, BlockEntityType<T> type) {
+            return level.isClientSide || type != machines ? null :
+                    (world, pos, block, entity) -> ((CarrierMachine) entity).tick();
+        }
+    }
+}

@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.bedlam.animations.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["GunFeedbackMixin", "MonsterCanMixin"],
+  "client": ["PlayerModelMixin", "ItemInHandLayerMixin", "FirstPersonCanMixin", "SignatureCanLidMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

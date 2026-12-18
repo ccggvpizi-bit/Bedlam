@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "bedlam:block/kuro_interceptor"
+    }
+  }
+}

@@ -1,0 +1,113 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "create"
+    }
+  ],
+  "type": "create:sequenced_assembly",
+  "ingredient": {
+    "item": "bedlam:arasaka_core_shard"
+  },
+  "loops": 10,
+  "results": [
+    {
+      "id": "bedlam:kuro_m12"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "bedlam:unfinished_m12"
+        },
+        {
+          "item": "create:precision_mechanism"
+        }
+      ],
+      "results": [
+        {
+          "id": "bedlam:unfinished_m12"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "bedlam:unfinished_m12"
+        },
+        {
+          "item": "create:brass_sheet"
+        }
+      ],
+      "results": [
+        {
+          "id": "bedlam:unfinished_m12"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        {
+          "item": "bedlam:unfinished_m12"
+        }
+      ],
+      "results": [
+        {
+          "id": "bedlam:unfinished_m12"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "bedlam:unfinished_m12"
+        },
+        {
+          "item": "minecraft:diamond"
+        }
+      ],
+      "results": [
+        {
+          "id": "bedlam:unfinished_m12"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "bedlam:unfinished_m12"
+        },
+        {
+          "item": "create:sturdy_sheet"
+        }
+      ],
+      "results": [
+        {
+          "id": "bedlam:unfinished_m12"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        {
+          "item": "bedlam:unfinished_m12"
+        }
+      ],
+      "results": [
+        {
+          "id": "bedlam:unfinished_m12"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "bedlam:unfinished_m12"
+  }
+}

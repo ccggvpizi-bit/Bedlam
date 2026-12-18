@@ -1,0 +1,93 @@
+package dev.bedlam.raids;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+final class CarrierScreen extends Screen {
+    private final CompoundTag data;
+    private CarrierScreen(CompoundTag data){super(Component.literal(data.getString("title")));this.data=data;}
+    static void show(CompoundTag data){
+        Minecraft mc=Minecraft.getInstance();
+        if(data.getBoolean("close")){
+            if(mc.screen instanceof CarrierScreen) mc.setScreen(null);
+        } else mc.setScreen(new CarrierScreen(data));
+    }
+    public boolean isPauseScreen(){return false;}
+    private int hit(double mx,double my){
+        int x=(int)mx-width/2+131,y=(int)my-height/2+40;
+        if(x<0||y<0||x>=264||y>=99||x%88>=85||y%33>=30)return -1;
+        return x/88+3*(y/33);
+    }
+    @Override public boolean mouseClicked(double x,double y,int button){
+        int key=hit(x,y);
+        if(button==0 && key>=0 && data.contains("k"+key)){
+            PacketDistributor.sendToServer(new CarrierLink.Touch(data.getInt("token"),key));
+            return true;
+        }
+        return super.mouseClicked(x,y,button);
+    }
+    @Override public void render(GuiGraphics g,int mx,int my,float delta){
+        int x=width/2-144,y=height/2-90;
+        g.fill(x,y,x+288,y+180,0xfa081521);
+        g.fill(x,y,x+288,y+3,0xfffd3147);
+        g.drawString(font,"▲ ARASAKA   /   "+title.getString(),x+12,y+11,0xffff5265,false);
+        if(data.contains("plan")){
+            plan(g,x,y,mx,my);
+            return;
+        }
+        g.drawString(font,data.getString("state"),x+12,y+29,0xffaffaff,false);
+        for(int i=0;i<9;i++){
+            int u=x+13+i%3*88,v=y+50+i/3*33;
+            if(!data.contains("k"+i))continue;
+            boolean hot=hit(mx,my)==i;
+            g.fill(u,v,u+85,v+30,hot?0xff167885:0xff143344);
+            g.fill(u,v+28,u+85,v+30,hot?0xfffc4655:0xff48cbd1);
+            g.drawCenteredString(font,data.getString("k"+i),u+42,v+10,0xffe6fcff);
+        }
+        g.drawString(font,data.getString("hint"),x+12,y+158,0xffe2b567,false);
+    }
+
+    private void plan(GuiGraphics g,int x,int y,int mx,int my){
+        String selected=data.getString("plan");
+        g.drawString(font,"◀ КОРМА",x+12,y+30,0xffbecad5,false);
+        g.drawString(font,"НОС ▶",x+237,y+30,0xffbecad5,false);
+        // Longitudinal stations correspond to the bulkheads in Kurogane.interior.
+        int[] z={-57,-30,-17,-5,5,20,52};
+        String[][] rooms={{"BAY","FUEL","CORE","BUNK","DATA","BAY"},
+                          {"BAY","FUEL","CORE","MED","BUNK","BAY"}};
+        String info="Наведи на сектор • жёлтым отмечен трап";
+        g.fill(x+13,y+78,x+199,y+98,0xff183846);
+        for(int side=0;side<2;side++)for(int i=0;i<6;i++){
+            int u=x+13+(z[i]+57)*12/5,v=y+46+side*54,end=x+13+(z[i+1]+57)*12/5;
+            String name=rooms[side][i];
+            int color=switch(name){
+                case "MED"->0xff35faba;
+                case "FUEL"->0xff55dafa;
+                case "CORE"->0xffff4737;
+                case "DATA"->0xff62b8ff;
+                case "BUNK"->0xffca92ff;
+                default->0xffffba35;
+            };
+            boolean over=mx>=u&&mx<end&&my>=v&&my<v+30;
+            if(over)info=switch(name){
+                case "MED"->"Медблок • капсулы лечения";
+                case "DATA"->"Серверная • пульт безопасности";
+                case "BUNK"->"Каюты экипажа";
+                case "CORE"->"Реактор R-9 • реле аварийной остановки";
+                case "FUEL"->"Цистерны морской воды";
+                default->"Грузовые отсеки и технические помещения";
+            };
+            g.fill(u,v,end-1,v+30,over||selected.equalsIgnoreCase(name)?0xff315268:0xff112838);
+            g.fill(u,v,end-1,v+2,color);
+            g.drawCenteredString(font,name,(u+end)/2,v+11,color);
+        }
+        g.drawString(font,"ГЛАВНЫЙ ПРОХОД",x+36,y+84,0xff8adfe6,false);
+        g.fill(x+162,y+83,x+175,y+93,0xffffba35);
+        g.drawString(font,info,x+12,y+142,0xffeefaff,false);
+        g.drawString(font,"OPS • мостик над полётной палубой",x+12,y+160,0xffff6877,false);
+    }
+}
