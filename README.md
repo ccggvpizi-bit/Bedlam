@@ -1,4 +1,4 @@
-# Bedlam World 1.40.0-neoforge
+# Bedlam World 1.42.0-neoforge
 
 Minecraft 1.21.1 · NeoForge 21.1.247 · Java 21
 
@@ -84,3 +84,5 @@ python tools/check_carrier.py
 ```
 
 В Linux и macOS команда сборки — `./gradlew build`. Готовый файл — `build/libs/bedlam-world-core-1.38.0-neoforge.jar`. Проверка на Python 3 использует javac и java из JAVA_HOME, не запускает игру. Скрипт `tools/carrier_assets.py` нужен только для повторной генерации моделей и текстур.
+
+[Терминалы и управление полётом 1.42](docs/TERMINALS-1.42.md)

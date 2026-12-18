@@ -28,6 +28,26 @@ final class FlightControl {
         return new Order(course,ahead*scale,right*scale,arrived);
     }
 
+    static int settingKey(int cell){
+        return switch(cell){case 0->15;case 1->16;case 3->17;case 4->18;default->-2;};
+    }
+
+    static int limit(int bias,boolean lift){
+        return lift?100-25*Math.max(0,bias):50+25*bias;
+    }
+    static int liftCommand(int bias){return 100-15*Math.max(0,bias);}
+    static double vertical(double error,double worldRate){
+        return Math.clamp(.12*error-.4*worldRate,-1,1);
+    }
+    static double mixLift(double lift,double correction){
+        // Keep differential authority even on large altitude steps.
+        double headroom=1-Math.min(.45,Math.abs(correction));
+        return Math.clamp(lift,-headroom,headroom)+correction;
+    }
+    static boolean canPump(int mode,int manual,double velocity){
+        return mode!=1 && (mode==2||manual==0) && velocity<.35;
+    }
+
     static double throttle(double error,double mass,double thrust){
         if(thrust<=0)return 0;
         return Math.clamp(error*mass/thrust,-1,1);

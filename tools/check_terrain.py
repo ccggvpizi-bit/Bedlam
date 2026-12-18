@@ -5,7 +5,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 src = root/'src/main/java/dev/bedlam'
 jdk = Path(os.environ['JAVA_HOME'])/'bin'
-jar = root/'build/libs/bedlam-world-core-1.40.0-neoforge.jar'
+jar = root/'build/libs/bedlam-world-core-1.42.0-neoforge.jar'
 code = """
 class ModList {
  static boolean loaded;

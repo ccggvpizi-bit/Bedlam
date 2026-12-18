@@ -34,7 +34,7 @@ final class CarrierFlight {
         var tracker=ship.getMassTracker();
         if(tracker==null||tracker.isInvalid())return;
         double mass=tracker.getMass();
-        double drive=pilot.hasUUID("owner")?Math.clamp((pilot.getInt("bias")+2)*.25,0,1):1;
+        double drive=pilot.hasUUID("owner")?FlightControl.limit(pilot.getInt("bias"),false)/100.0:1;
         double brake=0,main=0,rollArm=0,pitchArm=0;
         for(var jet:Kurogane.JETS){
             var pos=anchor.offset(jet.pos());
@@ -70,7 +70,7 @@ final class CarrierFlight {
         if(!helm)speed=0;
         pilot.putString("warning",!helm?"Нет штурвала":drive==0?"Подай H₂ на тягу":main==0?"Нет тяги":brake==0?"Нет реверса":"");
         double yawRate=spin.y;
-        double lift = (pilot.getDouble("altitude")-pose.position().y)*0.12-vel.y*0.4;
+        double lift = FlightControl.vertical(pilot.getDouble("altitude")-pose.position().y,body.getLinearVelocity().y());
         int gyros=0;
         for(int side:new int[]{-4,4})if(level.getBlockState(anchor.offset(side,-5,0)).is(PARTS.get("gyro")))gyros++;
         double gain=gyros*.5*switch(pilot.getInt("gyroMode")){case 1->1.35;case 2->.65;default->1;};
@@ -97,19 +97,19 @@ final class CarrierFlight {
             double power = switch(jet.exhaust()) {
                 case NORTH -> FlightControl.throttle(speed-vel.z,mass,main) - x*turn;
                 case SOUTH -> FlightControl.throttle(vel.z-speed,mass,brake) + x*turn;
-                case DOWN -> lift+stabilization;
+                case DOWN -> FlightControl.mixLift(lift,stabilization);
                 case WEST, EAST -> -x*(turn*z+(lateral-vel.x)*0.3);
                 default -> 0;
             };
             // Reversible lift jets can counter buoyancy during descent.
             if (pilot.getBoolean("mk2") && pilot.hasUUID("owner")) {
                 int bias=pilot.getInt("bias");
-                power = Mth.clamp(power,-1,1) * (jet.exhaust()==Direction.DOWN ? 1-Math.max(0,bias)*0.15 : (bias+2)*0.25);
+                power = Mth.clamp(power,-1,1) * (jet.exhaust()==Direction.DOWN ? FlightControl.liftCommand(bias)/100.0 : drive);
             }
             double requested=Mth.clamp(power,jet.exhaust()==Direction.DOWN ? -1 : 0,1);
             machine.demand+=Math.clamp(requested-machine.demand,-.07,.07);
             // Rotate the exhaust and its reaction impulse by the same angle in ship coordinates.
-            double target=jet.exhaust()==Direction.DOWN ? Mth.clamp(vel.x*.06,-.12,.12) : -.14*turn;
+            double target=jet.exhaust()==Direction.DOWN ? Mth.clamp(vel.x*.06*Math.signum(machine.demand),-.12,.12) : -.14*turn;
             machine.vector+=(float)((target-machine.vector)*.18);
             machine.orderUntil = level.getGameTime()+3;
         }

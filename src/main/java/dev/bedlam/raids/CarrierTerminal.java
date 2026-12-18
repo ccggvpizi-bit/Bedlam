@@ -24,8 +24,13 @@ final class CarrierTerminal {
     final BlockPos pos;
     final String type;
     long expires,lastPoll;
-    boolean overrideCode, navigation;
+    boolean overrideCode, navigation, settings;
     double mapX,mapZ;
+
+    void keepHeading(){
+        var nose=ship.logicalPose().orientation().transform(new org.joml.Vector3d(0,0,1));
+        p.putDouble("heading",Math.atan2(nose.x,nose.z));
+    }
 
     void instruments(CompoundTag d){
         var pose=ship.logicalPose();
@@ -44,10 +49,25 @@ final class CarrierTerminal {
 
     boolean helmCommand(ServerPlayer u,int key){
         if(!type.equals("helm")||!captain(u))return false;
-        if(key==10){
+        hint="";
+        if(key==14&&!navigation){
+            settings=!settings;
+        }else if(key==10){
+            settings=false;
             navigation=!navigation;
             mapX=ship.logicalPose().position().x;
             mapZ=ship.logicalPose().position().z;
+        }else if(settings&&key>=15&&key<=18){
+            if(key<17){
+                double y=Math.clamp(p.getDouble("altitude")+(key==15?-8:8),64,290);
+                p.putDouble("altitude",y);
+                hint="Целевая высота "+(int)y+" блоков";
+            }else if(p.getInt("flight")!=0)hint="Сначала выбери ручной курс";
+            else{
+                int speed=Math.clamp(p.getInt("speed")+(key==17?-2:2),0,8);
+                p.putInt("speed",speed);
+                hint="Ручная скорость "+speed+" м/с";
+            }
         }else if(!navigation)return false;
         else if(key==11){
             var v=ship.logicalPose().position();
@@ -145,6 +165,8 @@ final class CarrierTerminal {
             d.putInt("token",token);d.putBoolean("refresh",true);
             CarrierSecurity.describe(s.p,now,d);
             if(s.navigation&&s.captain(u))s.instruments(d);
+            else if(s.type.equals("engineering")||s.type.equals("pump")||s.type.equals("helm")&&s.captain(u))
+                s.readings(u,d);
             CarrierLink.send(u,d);
             return;
         }
@@ -169,14 +191,78 @@ final class CarrierTerminal {
             default->false;
         };
     }
+    void readings(ServerPlayer u,CompoundTag d){
+        int bias=p.hasUUID("owner")?p.getInt("bias"):2;
+        String state=switch(type){
+            case "engineering" -> "H₂ подъём "+FlightControl.limit(bias,true)+"% • ход "+FlightControl.limit(bias,false)
+                    +"% • VT60 ≤"+FlightControl.liftCommand(bias)+"%";
+            case "helm" -> {
+                instruments(d);
+                String mode=switch(p.getInt("flight")){case 1->"Маршрут";case 2->"Удержание";default->"Ход "+p.getInt("speed");};
+                yield mode+" • Y "+d.getInt("height")+" → "+(int)p.getDouble("altitude")+" • "+d.getInt("velocity")/10.0+" м/с";
+            }
+            case "pump" -> u.level().getBlockEntity(ship.getPlot().getCenterBlock().offset(Kurogane.CORE)) instanceof CarrierMachine c
+                    ?"Вода "+c.water.getFluidAmount()/1000+" / 512 • "+p.getString("pumpStatus"):"Нет реактора";
+            case "breaker" -> p.contains("deadline")?"Авария • требуется остановка":p.getBoolean("scram")?"Реактор заглушён":"Нет аварии";
+            case "server" -> p.getBoolean("hacked")?"Защита DATA снята":"Защита DATA включена";
+            case "bed" -> "Лечение +10 • ожидание "+Math.max(0,(p.getLong("heal")-u.level().getGameTime()+19)/20)+" с";
+            case "locker" -> "Личный шкаф • 27 ячеек";
+            default -> "Инженер "+(p.contains("mate")?"назначен":"не назначен")+" • ремонт "+(p.getBoolean("offline")?"выкл":"вкл");
+        };
+        d.putString("state",state);
+    }
+
+    String purpose(ServerPlayer u){
+        if(arcade())return "Тренировка реакции • выбери ромб";
+        if(desk())return "Личные вещи и схема палубы";
+        if(locked(u))return "Введи три цифры для доступа";
+        if(!crew(u)&&List.of("engineering","pump","grow","service").contains(type))return "Управление доступно капитану и инженеру";
+        return switch(type){
+            case "helm" -> captain(u)?settings?"Высота и скорость ручного хода":"Выбор курса отменяет автопилот":"Захват после отключения ремонта и DATA";
+            case "engineering" -> "Лимиты подачи на сопло • VT60 — предел тяги";
+            case "pump" -> "Остановись над океаном • шланг до 96 м";
+            case "repair" -> p.hasUUID("owner")?"Только капитан • расходуется железо":"Отключи ремонт для взлома DATA";
+            case "server" -> "Доступ к захвату мостика";
+            case "override" -> "Подавление тревоги или открытие BAY 01";
+            case "breaker" -> "Остановка R-9 только при аварии";
+            case "link" -> "Связь с подкреплением • включение экипажем";
+            case "grow" -> "Полив из запаса воды R-9";
+            case "service" -> "Управление перехватчиком этого бокса";
+            case "issue" -> "Один резервный G19 на корабль";
+            case "bed" -> "Общий интервал лечения 30 секунд";
+            case "locker" -> "Вещи доступны только владельцу";
+            default -> "Капитан назначает инженера в радиусе 4 м";
+        };
+    }
+
     void render(ServerPlayer u){
         CompoundTag d=new CompoundTag();
         d.putInt("token",token=u.getRandom().nextInt());
-        d.putString("title",PARTS.get(type).getName().getString().replace("Арасака • ",""));
-        d.putString("state","Ход "+p.getInt("speed")+"   Высота "+(int)p.getDouble("altitude")+"   H₂ → тяга "+(50+p.getInt("bias")*25)+"%");
+        d.putString("title",switch(type){
+            case "engineering"->"H₂ • питание двигателей";
+            case "helm"->navigation?"Навигация":"Капитанский мостик";
+            case "console"->"Допуск инженера";
+            default->PARTS.get(type).getName().getString().replace("Арасака • ","");
+        });
+        readings(u,d);
+        d.putString("purpose",purpose(u));
         CarrierSecurity.describe(p,u.level().getGameTime(),d);
         if(type.equals("helm")&&captain(u)){
             d.putBoolean("pilot",true);
+            if(settings){
+                d.putBoolean("settings",true);
+                d.putString("title","Параметры полёта");
+                d.putString("k0","Снизить на 8|блоков");
+                d.putString("k1","Подняться на|8 блоков");
+                if(p.getInt("flight")==0){
+                    d.putString("k3","Скорость|−2 м/с");
+                    d.putString("k4","Скорость|+2 м/с");
+                }
+                d.putString("hint",hint.isEmpty()?"Высота 64–290 • ручной ход 0–8 м/с":hint);
+                buttons=0;
+                CarrierLink.send(u,d);
+                return;
+            }
             if(navigation){
                 d.putBoolean("nav",true);
                 d.putDouble("mapX",mapX);d.putDouble("mapZ",mapZ);
@@ -214,16 +300,16 @@ final class CarrierTerminal {
             case "link"->{
                 boolean on=CarrierLogistics.linked(u.serverLevel(),ship.getPlot().getCenterBlock(),p);
                 d.putString("state",(on?"В эфире":"Нет связи")+"  /  "+(p.getBoolean("called")?"Резерв исчерпан":p.contains("dispatch")?"Запрос отправляется":"Ожидание рейда"));
-                yield "Отключить|Включить|Обновить";
+                yield "Глушить связь|Вернуть связь|Обновить";
             }
             case "grow"->{
                 d.putString("state",(p.getBoolean("irrigate")?p.getString("cropStatus"):"Остановлено")+"   "+p.getInt("growth")+" / 180 с");
                 if(hint.isEmpty())hint="Семя + 1 ведро из R-9 → 1 пшеница";
-                yield "Полив|Пауза|Обновить";
+                yield "Начать полив|Пауза полива|Обновить";
             }
             case "issue"->{
-                d.putString("state","BAY 01 • выдача из резерва");
-                yield "Взять предмет";
+                d.putString("state",p.contains("sidearm")?"BAY 01 • G19 в наличии":"BAY 01 • резерв исчерпан");
+                yield "Получить G19";
             }
             case "service"->{
                 int i=CarrierLogistics.bay(pos.subtract(ship.getPlot().getCenterBlock()));
@@ -231,33 +317,33 @@ final class CarrierTerminal {
                 String hp=(p.contains("hp"+i)?(int)p.getFloat("hp"+i):32)+"/32";
                 d.putString("state","AIR 0"+(i+1)+"  •  "+(parked?hp:"Вне бокса")+"  /  "+(p.getBoolean("ground"+i)?"Стоп":p.getBoolean("roll"+i)?"Палуба":"Авто"));
                 if(hint.isEmpty())hint="Ремонт +8 • слиток железа в ящике";
-                yield "В ангар|Ремонт|Допуск|Выкатить|Обновить";
+                yield "Вернуть~в ангар|Ремонт +8|Автовылет|На палубу|Обновить";
             }
-            case "helm"->captain(u)?"СЗ|Север|СВ|Запад|Стоп|Восток|ЮЗ|Юг|ЮВ":"Захват";
-            case "engineering"->"Подъём|Баланс|Тяга|Высота −8|Ход −2|Высота +8|Ход +2";
-            case "pump"->{
-                if(u.level().getBlockEntity(ship.getPlot().getCenterBlock().offset(Kurogane.CORE)) instanceof CarrierMachine c)
-                    d.putString("state","Вода "+c.water.getFluidAmount()/1000+" / 512   •   "+p.getString("pumpStatus"));
-                yield "Шланг ↓|Шланг ↑|Обновить";
+            case "helm"->captain(u)?"Северо-запад|Север|Северо-восток|Запад|Стоп|Восток|Юго-запад|Юг|Юго-восток":
+                    p.hasUUID("owner")?"Только капитан":"Захват";
+            case "engineering"->{
+                if(hint.isEmpty())hint="Подача H₂ на подъём по режимам • 100 / 100 / 50 %";
+                yield "Только подъём~Ход 0%|Смешанный~Ход 50%|Приоритет~хода 100%";
             }
+            case "pump"->"Опустить~шланг|Поднять~шланг|Обновить";
             case "bed"->"Лечение";
             case "locker"->"Открыть";
             case "override"->{
                 d.putString("state","Аварийный пульт • SOS / TECH");
-                if(hint.isEmpty())hint="Сектор • вход 01 и носовые башни";
-                yield "Тишина 60с|Сектор 90с|Обновить";
+                if(hint.isEmpty())hint="Носовые башни и вход 01 • откат 180 с";
+                yield "Подавить~тревогу 60 с|Открыть 01~на 90 с|Обновить";
             }
             case "repair"->{
-                d.putString("state",p.getBoolean("offline")?"Ремонт остановлен":"Ремонт корпуса и защита DATA активны");
-                if(hint.isEmpty()&&p.getBoolean("living"))hint="Отключение откроет взлом DATA";
+                d.putString("state",p.getBoolean("offline")?"Ремонт остановлен":p.getBoolean("hacked")?"Ремонт включён • DATA открыта":"Ремонт корпуса и защита DATA активны");
+                if(hint.isEmpty()&&!p.hasUUID("owner"))hint=p.getBoolean("offline")?"Теперь доступен сервер DATA":"Отключение откроет взлом DATA";
                 yield p.getBoolean("offline")?(p.getBoolean("living")&&!captain(u)?"Проверить":"Включить"):"Отключить";
             }
             case "server"->"Диагностика";
-            case "breaker"->"Авар. стоп";
-            default->"Ближний → H₂|Снять допуск|Состояние";
+            case "breaker"->"Заглушить~реактор";
+            default->"Назначить~инженера|Отозвать~допуск|Проверить~системы";
         };
         int i=0;
-        for(String key:keys.split("[|]"))d.putString("k"+i++,key);
+        for(String key:keys.split("[|]"))d.putString("k"+i++,key.replace('~','|'));
         d.putString("hint",hint);
         buttons=i;
         CarrierLink.send(u,d);
@@ -380,7 +466,7 @@ final class CarrierTerminal {
                             hasCard(u)||overrideCode&&p.getBoolean("living")))hint="Нужна карта капитана этого борта";
                     else {
                         p.putUUID("owner",u.getUUID());p.putString("captain",u.getGameProfile().getName());
-                        p.putInt("speed",0);p.putInt("bias",-2);p.putBoolean("offline",false);
+                        keepHeading();p.putInt("speed",0);p.putInt("bias",-2);p.putBoolean("offline",false);
                         p.putDouble("altitude",ship.logicalPose().position().y());
                         p.remove("alarm");p.remove("alert");p.remove("nextAlarm");p.remove("dispatch");
                         ship.setName("Куроганэ • "+p.getString("captain"));
@@ -388,7 +474,7 @@ final class CarrierTerminal {
                     }
                 } else if(captain(u)){
                     p.putInt("flight",0);
-                    if(k==4)p.putInt("speed",0);
+                    if(k==4){keepHeading();p.putInt("speed",0);}
                     else {
                         p.putDouble("heading",Math.atan2(k%3-1,k/3-1));
                         if(p.getInt("speed")==0)p.putInt("speed",2);
@@ -400,9 +486,10 @@ final class CarrierTerminal {
                 if(type.equals("pump")){
                     if(k<2)p.putBoolean("hose",k==0);
                     hint="Остановись над океаном. Шланг 96 м.";
-                } else if(k<3)p.putInt("bias",2*k-2);
-                else if(k==3||k==5)p.putDouble("altitude",Math.clamp(p.getDouble("altitude")+(k-4)*8,64,290));
-                else if(k==4||k==6)p.putInt("speed",Math.clamp(p.getInt("speed")+(k-5)*2,0,8));
+                }else if(k<3){
+                    p.putInt("bias",2*k-2);
+                    hint="Подача обновится в течение секунды";
+                }
             }
             case "bed"->{
                 if(now>=p.getLong("heal")){u.heal(10);p.putLong("heal",now+600);hint="Лечение завершено";}

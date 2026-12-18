@@ -116,7 +116,8 @@ final class CarrierSystems {
 
     private static int pump(ServerLevel l,ServerSubLevel ship,CompoundTag p,CarrierMachine core,BlockPos a){
         p.putString("pumpStatus","Останови ход");
-        if(p.getInt("speed")!=0)return 0;
+        var body=dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(ship);
+        if(!body.isValid()||!FlightControl.canPump(p.getInt("flight"),p.getInt("speed"),body.getLinearVelocity().length()))return 0;
         p.putString("pumpStatus","Нет цистерны");
         int tanks=0;
         for(int s:new int[]{-1,1})for(int z=-24;z<=-18;z+=2)if(l.getBlockState(a.offset(10*s,-5,z)).is(PARTS.get("tank")))tanks++;

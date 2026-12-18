@@ -37,7 +37,7 @@ final class CarrierScreen extends Screen {
             int a=(int)x-width/2+144,b=(int)y-height/2+90;
             int cmd=-1;
             if(a>=12&&a<276&&b>=153&&b<178){
-                cmd=data.getBoolean("nav")?10+(a-12)/66:10;
+                cmd=data.getBoolean("nav")?10+(a-12)/66:(a<144?10:14);
             }else if(data.getBoolean("nav")&&a>=12&&a<133&&b>=26&&b<147)
                 cmd=1000+(b-26)*121+a-12;
             if(cmd>=0){
@@ -47,16 +47,25 @@ final class CarrierScreen extends Screen {
         }
         int key=hit(x,y);
         if(button==0 && key>=0 && data.contains("k"+key)){
-            PacketDistributor.sendToServer(new CarrierLink.Touch(data.getInt("token"),key));
+            PacketDistributor.sendToServer(new CarrierLink.Touch(data.getInt("token"),
+                    data.getBoolean("settings")?FlightControl.settingKey(key):key));
             return true;
         }
         return super.mouseClicked(x,y,button);
+    }
+    private void label(GuiGraphics g,String text,int center,int y,int width,int color){
+        float scale=Math.min(1f,(float)width/Math.max(1,font.width(text)));
+        g.pose().pushPose();
+        g.pose().translate(center,y,0);
+        g.pose().scale(scale,scale,1);
+        g.drawCenteredString(font,text,0,0,color);
+        g.pose().popPose();
     }
     @Override public void render(GuiGraphics g,int mx,int my,float delta){
         int x=width/2-144,y=height/2-90;
         g.fill(x,y,x+288,y+180,0xfa081521);
         g.fill(x,y,x+288,y+3,0xfffd3147);
-        g.drawString(font,"▲ ARASAKA   /   "+title.getString(),x+12,y+11,0xffff5265,false);
+        label(g,"▲ ARASAKA   /   "+title.getString(),x+144,y+8,264,0xffff5265);
         if(data.contains("stage")){
             int seconds=data.getInt("seconds");
             String status=data.getString("security")+(seconds>0?" "+seconds+"с":"")
@@ -71,19 +80,29 @@ final class CarrierScreen extends Screen {
             plan(g,x,y,mx,my);
             return;
         }
-        g.drawString(font,data.getString("state"),x+12,y+29,0xffaffaff,false);
+        if(!data.getBoolean("pilot")||data.getBoolean("settings")||data.getString("warning").isEmpty())label(g,data.getString("purpose"),x+144,y+21,264,0xff94afc0);
+        label(g,data.getString("state"),x+144,y+35,264,0xffaffaff);
         for(int i=0;i<9;i++){
             int u=x+13+i%3*88,v=y+50+i/3*33;
             if(!data.contains("k"+i))continue;
             boolean hot=hit(mx,my)==i;
             g.fill(u,v,u+85,v+30,hot?0xff167885:0xff143344);
             g.fill(u,v+28,u+85,v+30,hot?0xfffc4655:0xff48cbd1);
-            g.drawCenteredString(font,data.getString("k"+i),u+42,v+10,0xffe6fcff);
+            String[] rows=data.getString("k"+i).split("[|]");
+            for(int j=0;j<rows.length;j++)
+                label(g,rows[j],u+42,v+(rows.length==1?10:4)+j*11,79,0xffe6fcff);
         }
         if(data.getBoolean("pilot")){
-            g.fill(x+12,y+153,x+276,y+178,0xff135563);
-            g.drawCenteredString(font,"НАВИГАЦИЯ • маршрут / удержание",x+144,y+161,0xffbcffff);
-        }else g.drawString(font,data.getString("hint"),x+12,y+158,0xffe2b567,false);
+            boolean settings=data.getBoolean("settings");
+            if(settings)label(g,data.getString("hint"),x+144,y+128,264,0xffffc471);
+            else if(!data.getString("warning").isEmpty())
+                label(g,data.getString("warning"),x+144,y+21,264,0xffffc471);
+            for(int i=0;i<2;i++){
+                int left=x+12+i*132;
+                g.fill(left,y+153,left+130,y+178,0xff135563);
+                label(g,i==0?"Навигация":settings?"Ручной курс":"Высота и скорость",left+65,y+161,124,0xffbcffff);
+            }
+        }else label(g,data.getString("hint"),x+144,y+158,264,0xffe2b567);
     }
 
     private void radar(GuiGraphics g,int x,int y){
@@ -118,13 +137,13 @@ final class CarrierScreen extends Screen {
             "XZ "+(int)px+" "+(int)pz,"Y "+data.getInt("height")+" / "+(int)data.getDouble("altitude")+"   "+data.getInt("velocity")/10.0+" м/с",
             "Нос "+(int)Math.toDegrees(angle)+"° Курс "+(int)Math.toDegrees(data.getDouble("course"))+"°",
             mode==0?"Цель —":"Цель "+(int)data.getDouble("destX")+" "+(int)data.getDouble("destZ"),
-            "Север ↑   ±240 м", "K-9 "+(data.getBoolean("gyroOn")?new String[]{"Normal","Combat","Maneuver"}[data.getInt("gyroMode")]:"ВЫКЛ"),
+            "Север ↑   ±240 м", "K-9 "+(data.getBoolean("gyroOn")?new String[]{"Обычный","Боевой","Манёвр"}[Math.clamp(data.getInt("gyroMode"),0,2)]:"ВЫКЛ"),
             warn.isEmpty()?"Без обхода препятствий":warn};
-        for(int i=0;i<lines.length;i++)g.drawString(font,font.plainSubstrByWidth(lines[i],141),x+141,y+28+15*i,i==7?0xffffa546:0xff9fffff,false);
-        String[] labels={"Стрелки","Удержать","K-9","Центр"};
+        for(int i=0;i<lines.length;i++)label(g,lines[i],x+212,y+28+15*i,140,i==7?0xffffa546:0xff9fffff);
+        String[] labels={"Курс","Удержать","Режим K-9","К центру"};
         for(int i=0;i<4;i++){
             g.fill(x+12+i*66,y+153,x+76+i*66,y+178,0xff135563);
-            g.drawCenteredString(font,labels[i],x+44+i*66,y+161,0xffd0ffff);
+            label(g,labels[i],x+44+i*66,y+161,60,0xffd0ffff);
         }
     }
 

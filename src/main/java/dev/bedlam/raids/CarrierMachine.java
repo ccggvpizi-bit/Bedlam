@@ -173,8 +173,7 @@ final class CarrierMachine extends BlockEntity {
         int share = Math.min(40, fuel.getFluidAmount() / engines.size());
         for (CarrierMachine machine : engines) {
             int allocation=share;
-            if(marine)allocation=machine.getBlockState().is(PARTS.get("vt60"))
-                    ? share*(4-Math.max(0,bias))/4 : share*(bias+2)/4;
+            if(marine)allocation=share*FlightControl.limit(bias,machine.getBlockState().is(PARTS.get("vt60")))/100;
             if (allocation>0) fuel.drain(machine.fuel.fill(new FluidStack(CarrierParts.hydrogen, allocation), EXECUTE), EXECUTE);
         }
     }

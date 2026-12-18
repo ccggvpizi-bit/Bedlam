@@ -10,6 +10,19 @@ package dev.bedlam.raids;
 import static dev.bedlam.raids.FlightControl.*;
 class Check {
  public static void main(String[] args){
+    assert settingKey(0)==15 && settingKey(1)==16 && settingKey(3)==17 && settingKey(4)==18;
+    assert settingKey(2)<0 && settingKey(8)<0;
+    assert limit(-2,false)==0 && limit(0,false)==50 && limit(2,false)==100;
+    assert limit(-2,true)==100 && limit(0,true)==100 && limit(2,true)==50;
+    assert liftCommand(-2)==100 && liftCommand(0)==100 && liftCommand(2)==70;
+    assert canPump(0,0,0) && canPump(2,6,.1);
+    assert !canPump(0,2,0) && !canPump(1,0,0) && !canPump(2,0,.4);
+    assert vertical(0,1)<0 && vertical(0,-1)>0;
+    for(double error:new double[]{-100,0,100}){
+        double lift=vertical(error,0);
+        assert mixLift(lift,.25)>mixLift(lift,-.25);
+        assert Math.abs(mixLift(lift,.25))<=1 && Math.abs(mixLift(lift,-.25))<=1;
+    }
     assert yaw(CARRIER,-3.13,3.13,0,1)>0;
     assert yaw(CARRIER,0,0,.2,1)<0;
     assert yaw(PROPELLER,0,0,-.2,135)>0;
@@ -42,4 +55,4 @@ class Check {
 ''','utf8')
     subprocess.run([jdk/'javac','-d',tmp,src,test],check=True)
     subprocess.run([jdk/'java','-ea','-cp',tmp,'dev.bedlam.raids.Check'],check=True)
-print('Flight guidance, gyro signs and 3 longitudinal simulations OK')
+print('Controls, H2 limits, pump, lift, gyro and 3 longitudinal simulations OK')
