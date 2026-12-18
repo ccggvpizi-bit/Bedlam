@@ -11,3 +11,8 @@
 ## P0 · 1.39.1
 
 ServerLevelPlot через SableChunkEventPlatformImpl публикует ChunkEvent.Load того же измерения. StaticTerrain проверяет SubLevelContainer.inBounds по координатам чанка. Три общих миксина пропускают обработку таких событий внутри RuinedCityManager, QuarryManager и WorldChaos. Для прямых очередей дополнительно защищены buildCityChunk и buildQuarryChunk. Единственная сборка тела в SableRaidShips.launch принимает только ARASAKA, PIRATE и COURIER и передаёт placed.keySet(). При замене vendor обязательно проверить имена lambda и сигнатуры через tools/check_terrain.py.
+
+
+## Flight Control 1.40.0
+
+FlightControl вычисляет курс, торможение и коррекцию наклона. AeroDrive использует общий регулятор курса, CarrierFlight распределяет усилия по соплам. CarrierTerminal принимает координаты относительно серверного центра карты, проверяет владельца, токен, расстояние и границу мира. flight 0 означает ручной режим, 1 маршрут, 2 удержание. Цель destX/destZ и gyroMode хранятся на борту. Подробнее в docs/FLIGHT.md модуля.

@@ -6,7 +6,7 @@ plugins {
 }
 
 group = 'dev.bedlam.animations'
-version = '1.39.1-neoforge'
+version = '1.40.0-neoforge'
 
 def baseRelease = file('vendor/bedlam-core-1.33.0-neoforge-base.jar')
 if (!baseRelease.isFile() || MessageDigest.getInstance('SHA-256').digest(baseRelease.bytes).encodeHex().toString() != '415c4c626dc627a48953b8f53619558a310aa8d31ea62bbf3c16dd6f42aeaa45') {

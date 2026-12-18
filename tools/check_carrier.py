@@ -33,13 +33,13 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run([bin/'javac','-encoding','UTF-8',path],check=True)
     subprocess.run([bin/'java','-Xmx32m','-cp',tmp,'Check'],check=True)
 import zipfile,json
-p=root/'build/libs/bedlam-world-core-1.39.1-neoforge.jar'
+p=root/'build/libs/bedlam-world-core-1.40.0-neoforge.jar'
 with zipfile.ZipFile(p) as z:
  ns=z.namelist()
  assert 'fabric.mod.json' not in ns
  assert not any(b'net/fabricmc/' in z.read(n) for n in ns if n.endswith('.class'))
  assert z.testzip()==None and len(ns)==len(set(ns))
- assert b'1.39.1-neoforge' in z.read('META-INF/neoforge.mods.toml')
+ assert b'1.40.0-neoforge' in z.read('META-INF/neoforge.mods.toml')
  models=0
  for n in ns:
   if 'kuro_' in n and n.endswith('.json'):

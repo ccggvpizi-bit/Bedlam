@@ -66,13 +66,11 @@ final class AeroDrive {
         double correction = Mth.clamp((radius - 42.0) / 22.0, -1.0, 1.0);
         double course = Math.atan2(-dz - correction * dx, dx - correction * dz);
         Vector3d forward = pose.orientation().transform(new Vector3d(0, 0, 1));
-        double error = course - Math.atan2(forward.x, forward.z);
-        error = Math.atan2(Math.sin(error), Math.cos(error));
         double seconds = (level.getGameTime() - pilot.getLong("launched")) / 20.0;
         double speed = body.getLinearVelocity().dot(forward);
         double target = type.cruiseSpeed(seconds);
         double throttle = Mth.clamp(24 * target + 40 * (target - speed), -120, 210);
-        double turn = Mth.clamp(error * 120 - body.getAngularVelocity().y() * 200, -135, 135);
+        double turn = FlightControl.yaw(FlightControl.PROPELLER,course,Math.atan2(forward.x,forward.z),body.getAngularVelocity().y(),135);
         BlockPos ahead = BlockPos.containing(pose.position().x + forward.x * 32, pose.position().y,
                 pose.position().z + forward.z * 32);
         if (!level.hasChunkAt(ahead) || !level.getWorldBorder().isWithinBounds(ahead)) throttle = 0;

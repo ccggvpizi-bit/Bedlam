@@ -24,7 +24,53 @@ final class CarrierTerminal {
     final BlockPos pos;
     final String type;
     long expires,lastPoll;
-    boolean overrideCode;
+    boolean overrideCode, navigation;
+    double mapX,mapZ;
+
+    void instruments(CompoundTag d){
+        var pose=ship.logicalPose();
+        var nose=pose.orientation().transform(new org.joml.Vector3d(0,0,1));
+        var body=dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(ship);
+        d.putDouble("px",pose.position().x);
+        d.putDouble("pz",pose.position().z);
+        d.putInt("height",(int)pose.position().y);
+        d.putDouble("nose",Math.atan2(nose.x,nose.z));
+        d.putDouble("course",p.getInt("flight")==1?Math.atan2(p.getDouble("destX")-pose.position().x,
+                p.getDouble("destZ")-pose.position().z):p.getDouble("heading"));
+        d.putInt("velocity",body.isValid()?(int)Math.round(body.getLinearVelocity().length()*10):0);
+        for(String key:List.of("flight","destX","destZ","gyroMode","gyroOn","warning","altitude"))
+            if(p.contains(key))d.put(key,p.get(key).copy());
+    }
+
+    boolean helmCommand(ServerPlayer u,int key){
+        if(!type.equals("helm")||!captain(u))return false;
+        if(key==10){
+            navigation=!navigation;
+            mapX=ship.logicalPose().position().x;
+            mapZ=ship.logicalPose().position().z;
+        }else if(!navigation)return false;
+        else if(key==11){
+            var v=ship.logicalPose().position();
+            p.putDouble("destX",v.x);p.putDouble("destZ",v.z);
+            p.putDouble("altitude",v.y);
+            var nose=ship.logicalPose().orientation().transform(new org.joml.Vector3d(0,0,1));
+            p.putDouble("heading",Math.atan2(nose.x,nose.z));
+            p.putInt("flight",2);
+        }else if(key==12)p.putInt("gyroMode",(p.getInt("gyroMode")+1)%3);
+        else if(key==13){
+            mapX=ship.logicalPose().position().x;
+            mapZ=ship.logicalPose().position().z;
+        }else if(key>=1000&&key<1000+121*121){
+            double x=mapX+((key-1000)%121-60)*4,z=mapZ+((key-1000)/121-60)*4;
+            if(!u.serverLevel().getWorldBorder().isWithinBounds(BlockPos.containing(x,0,z)))hint="За границей мира";
+            else{
+                p.putDouble("destX",x);p.putDouble("destZ",z);p.putInt("flight",1);
+                hint="";
+            }
+        }else return false;
+        render(u);
+        return true;
+    }
     int target,score;
     long until;
     boolean arcade(){
@@ -98,9 +144,11 @@ final class CarrierTerminal {
             var d=new CompoundTag();
             d.putInt("token",token);d.putBoolean("refresh",true);
             CarrierSecurity.describe(s.p,now,d);
+            if(s.navigation&&s.captain(u))s.instruments(d);
             CarrierLink.send(u,d);
             return;
         }
+        if(k>=10&&s.helmCommand(u,k))return;
         if(!OutpostRules.validTouch(s.token,token,k,s.buttons))return;
         s.buttons=0;
         if(s.act(u,k))s.render(u);
@@ -127,6 +175,18 @@ final class CarrierTerminal {
         d.putString("title",PARTS.get(type).getName().getString().replace("Арасака • ",""));
         d.putString("state","Ход "+p.getInt("speed")+"   Высота "+(int)p.getDouble("altitude")+"   H₂ → тяга "+(50+p.getInt("bias")*25)+"%");
         CarrierSecurity.describe(p,u.level().getGameTime(),d);
+        if(type.equals("helm")&&captain(u)){
+            d.putBoolean("pilot",true);
+            if(navigation){
+                d.putBoolean("nav",true);
+                d.putDouble("mapX",mapX);d.putDouble("mapZ",mapZ);
+                d.putString("hint",hint);
+                instruments(d);
+                buttons=0;
+                CarrierLink.send(u,d);
+                return;
+            }
+        }
         String keys;
         if(arcade()){
             d.putString("title","REST • Реакция");
@@ -327,6 +387,7 @@ final class CarrierTerminal {
                         hint="Захвачено. Распредели H₂ на пульте.";
                     }
                 } else if(captain(u)){
+                    p.putInt("flight",0);
                     if(k==4)p.putInt("speed",0);
                     else {
                         p.putDouble("heading",Math.atan2(k%3-1,k/3-1));

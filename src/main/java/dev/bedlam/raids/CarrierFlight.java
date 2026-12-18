@@ -31,22 +31,74 @@ final class CarrierFlight {
             course = pilot.getDouble("heading");
             speed = pilot.getInt("speed");
         }
-        if (!level.getBlockState(anchor.offset(Kurogane.HELM)).is(PARTS.get("helm"))) speed=0;
-        double yaw = Math.atan2(Math.sin(course-heading),Math.cos(course-heading));
-        double turn = Mth.clamp(yaw*1.6-spin.y*8,-1,1);
+        var tracker=ship.getMassTracker();
+        if(tracker==null||tracker.isInvalid())return;
+        double mass=tracker.getMass();
+        double drive=pilot.hasUUID("owner")?Math.clamp((pilot.getInt("bias")+2)*.25,0,1):1;
+        double brake=0,main=0,rollArm=0,pitchArm=0;
+        for(var jet:Kurogane.JETS){
+            var pos=anchor.offset(jet.pos());
+            if(!level.hasChunkAt(pos)||!(level.getBlockEntity(pos) instanceof CarrierMachine motor)
+                    ||!motor.getBlockState().is(PARTS.get(jet.model()))||motor.fuel.isEmpty()
+                    ||!level.getBlockState(pos.relative(jet.exhaust())).isAir())continue;
+            switch(jet.exhaust()){
+                case SOUTH -> brake+=4500*drive;
+                case NORTH -> main+=9000*drive;
+                case DOWN -> {
+                    rollArm+=Math.abs(jet.pos().getX());
+                    pitchArm+=Math.abs(jet.pos().getZ());
+                }
+            }
+        }
+        double lateral=0;
+        int mode=pilot.getInt("flight");
+        boolean helm=level.getBlockState(anchor.offset(Kurogane.HELM)).is(PARTS.get("helm"));
+        if(pilot.hasUUID("owner")&&mode!=0&&helm){
+            var order=FlightControl.guide(FlightControl.CARRIER,mode==2,
+                    pilot.getDouble("destX")-pose.position().x,pilot.getDouble("destZ")-pose.position().z,
+                    heading,Math.hypot(vel.x,vel.z),mass,brake);
+            if(mode==1){
+                course=order.course();
+                if(order.arrived()){
+                    pilot.putInt("flight",2);
+                    pilot.putDouble("heading",heading);
+                }
+            }
+            speed=order.forward();
+            lateral=order.lateral();
+        }
+        if(!helm)speed=0;
+        pilot.putString("warning",!helm?"Нет штурвала":drive==0?"Подай H₂ на тягу":main==0?"Нет тяги":brake==0?"Нет реверса":"");
+        double yawRate=spin.y;
         double lift = (pilot.getDouble("altitude")-pose.position().y)*0.12-vel.y*0.4;
-        boolean gyro = level.getBlockState(anchor.offset(4,-5,0)).is(PARTS.get("gyro"))
-                || level.getBlockState(anchor.offset(-4,-5,0)).is(PARTS.get("gyro"));
+        int gyros=0;
+        for(int side:new int[]{-4,4})if(level.getBlockState(anchor.offset(side,-5,0)).is(PARTS.get("gyro")))gyros++;
+        double gain=gyros*.5*switch(pilot.getInt("gyroMode")){case 1->1.35;case 2->.65;default->1;};
+        if(level.getGameTime()%20==0){
+            int cost=(int)Math.ceil(8*gain);
+            boolean on=cost>0 && level.getBlockEntity(anchor.offset(Kurogane.CORE)) instanceof CarrierMachine core
+                    && core.active && core.charge>=cost && !pilot.getBoolean("scram");
+            if(on && level.getBlockEntity(anchor.offset(Kurogane.CORE)) instanceof CarrierMachine source){
+                source.charge-=cost;
+                source.setChanged();
+            }
+            pilot.putBoolean("gyroOn",on);
+        }
+        if(!pilot.getBoolean("gyroOn"))gain=0;
+        double turn=FlightControl.yaw(FlightControl.CARRIER,course,heading,yawRate*(.65+.35*gain),1);
+        var inertia=tracker.getInertiaTensor();
+        double roll=FlightControl.stabilize(up.x,spin.z,inertia.m22(),rollArm,12000,gain);
+        double pitch=FlightControl.stabilize(up.z,-spin.x,inertia.m00(),pitchArm,12000,gain);
         for (Kurogane.Jet jet:pilot.getBoolean("mk2") ? Kurogane.JETS : Kurogane.LEGACY) {
-            if (!(level.getBlockEntity(anchor.offset(jet.pos())) instanceof CarrierMachine machine)
+            if (!level.hasChunkAt(anchor.offset(jet.pos())) || !(level.getBlockEntity(anchor.offset(jet.pos())) instanceof CarrierMachine machine)
                     || !machine.getBlockState().is(PARTS.get(jet.model()))) continue;
             int x = Integer.signum(jet.pos().getX()), z = Integer.signum(jet.pos().getZ());
-            double stabilization = gyro ? x*(-up.x*4-spin.z*2)+z*(-up.z*4+spin.x*2) : 0;
+            double stabilization = x*roll+z*pitch;
             double power = switch(jet.exhaust()) {
-                case NORTH -> (speed-vel.z)*0.55 - x*turn;
-                case SOUTH -> (vel.z-speed)*0.55 + x*turn;
+                case NORTH -> FlightControl.throttle(speed-vel.z,mass,main) - x*turn;
+                case SOUTH -> FlightControl.throttle(vel.z-speed,mass,brake) + x*turn;
                 case DOWN -> lift+stabilization;
-                case WEST, EAST -> -x*(turn*z-vel.x*0.3);
+                case WEST, EAST -> -x*(turn*z+(lateral-vel.x)*0.3);
                 default -> 0;
             };
             // Reversible lift jets can counter buoyancy during descent.
@@ -54,7 +106,8 @@ final class CarrierFlight {
                 int bias=pilot.getInt("bias");
                 power = Mth.clamp(power,-1,1) * (jet.exhaust()==Direction.DOWN ? 1-Math.max(0,bias)*0.15 : (bias+2)*0.25);
             }
-            machine.demand = Mth.clamp(power,jet.exhaust()==Direction.DOWN ? -1 : 0,1);
+            double requested=Mth.clamp(power,jet.exhaust()==Direction.DOWN ? -1 : 0,1);
+            machine.demand+=Math.clamp(requested-machine.demand,-.07,.07);
             // Rotate the exhaust and its reaction impulse by the same angle in ship coordinates.
             double target=jet.exhaust()==Direction.DOWN ? Mth.clamp(vel.x*.06,-.12,.12) : -.14*turn;
             machine.vector+=(float)((target-machine.vector)*.18);

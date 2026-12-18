@@ -1,4 +1,4 @@
-# Bedlam World 1.39.1-neoforge
+# Bedlam World 1.40.0-neoforge
 
 Minecraft 1.21.1 · NeoForge 21.1.247 · Java 21
 
