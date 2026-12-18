@@ -57,6 +57,8 @@ final class SableRaidShips {
     }
 
     static boolean launch(ServerLevel level, BlockPos origin, RaidShipType type) {
+        // New structure types must opt into assembly explicitly.
+        if (type != RaidShipType.ARASAKA && type != RaidShipType.COURIER && type != RaidShipType.PIRATE) return false;
         if (!hasAero() || SubLevelContainer.getContainer(level) == null || !hullChunksLoaded(level, origin.getX(), origin.getZ(), type)
                 || Sable.HELPER.getContaining(level, origin) != null) return false;
 

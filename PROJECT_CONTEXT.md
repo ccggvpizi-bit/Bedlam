@@ -6,3 +6,8 @@
 ## Kurogane 1.39.0 · Living Carrier
 
 Новые борта помечены living в bedlam_raid_ship. CarrierSecurity ведёт тревогу, таймеры и состояние шторки. CarrierTerminal проверяет позицию, корабль и токен. CarrierScreen запрашивает состояние через Touch с ключом −1 раз в секунду. CarrierSystems проверяет offline и CONTROL (11, −5, 44), на старых бортах REPAIR. CarrierLogistics.supply вызывается при сборке. CarrierMachine сохраняет общие запасы в stores, для экспозиции синхронизирует первый предмет. Схема и сценарии проверки описаны в docs/KUROGANE-1.39.md модуля.
+
+
+## P0 · 1.39.1
+
+ServerLevelPlot через SableChunkEventPlatformImpl публикует ChunkEvent.Load того же измерения. StaticTerrain проверяет SubLevelContainer.inBounds по координатам чанка. Три общих миксина пропускают обработку таких событий внутри RuinedCityManager, QuarryManager и WorldChaos. Для прямых очередей дополнительно защищены buildCityChunk и buildQuarryChunk. Единственная сборка тела в SableRaidShips.launch принимает только ARASAKA, PIRATE и COURIER и передаёт placed.keySet(). При замене vendor обязательно проверить имена lambda и сигнатуры через tools/check_terrain.py.

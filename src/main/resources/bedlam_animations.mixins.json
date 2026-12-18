@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "dev.bedlam.animations.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["GunFeedbackMixin", "MonsterCanMixin"],
+  "mixins": ["RuinedCityManagerTerrainMixin", "QuarryManagerTerrainMixin", "WorldChaosTerrainMixin", "GunFeedbackMixin", "MonsterCanMixin"],
   "client": ["PlayerModelMixin", "ItemInHandLayerMixin", "FirstPersonCanMixin", "SignatureCanLidMixin"],
   "injectors": { "defaultRequire": 1 }
 }
